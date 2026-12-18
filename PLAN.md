@@ -50,6 +50,6 @@ See [REQUIREMENTS_AUDIT.md](REQUIREMENTS_AUDIT.md) for outstanding requirements 
 
 The unsigned test installer is dist/ProjectManager-1.0.0.exe. All 509 embedded files matched the portable image. Windows Installer administrative extraction stopped with access denied at InstallFinalize. Actual installation and removal remain unverified. See [Windows packaging](docs/WINDOWS.md).
 
-Offline Maven verify passed all 20 tests, including pagination, navigation, discard prompts, Ctrl+S, chart switching and branded exports. The updated portable image in dist/portable-20261218 launched against an isolated database and applied three migrations. The archive is dist/ProjectManager-1.0.0-portable-20261218.zip. Full JDK 25 packaging, WiX setup and Windows CI remain unverified.
+Offline Maven verify passed all 21 tests, including existing ledger compatibility, pagination, navigation, discard prompts, Ctrl+S, chart switching and branded exports. The updated portable image in dist/ProjectManager launched against an isolated database and applied three migrations. The archive is dist/ProjectManager-1.0.0-portable-20261218.zip. Full JDK 25 packaging, WiX setup and Windows CI remain unverified.
 
 

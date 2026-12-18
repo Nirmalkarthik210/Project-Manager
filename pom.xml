@@ -1,6 +1,6 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.constructionmanager</groupId>
+  <groupId>com.projectmanager</groupId>
   <artifactId>project-manager</artifactId>
   <version>1.0.0</version>
   <properties>
@@ -89,7 +89,7 @@
         <groupId>org.openjfx</groupId>
         <artifactId>javafx-maven-plugin</artifactId>
         <version>0.0.8</version>
-        <configuration><mainClass>com.constructionmanager.Main</mainClass></configuration>
+        <configuration><mainClass>com.projectmanager.Main</mainClass></configuration>
       </plugin>
     </plugins>
   </build>

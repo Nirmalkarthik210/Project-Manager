@@ -15,7 +15,7 @@ From PowerShell in the repository root run
 .\mvnw.cmd javafx:run
 ```
 
-The development entry point is com.constructionmanager.Main. To use isolated data in IntelliJ add a VM option such as `-Dconstruction.data=D:\ProjectManagerTest`. For compatibility with previous releases, Project Manager keeps the existing Windows database at `%LOCALAPPDATA%\ConstructionManager\database\construction.db`. Logs are in the sibling logs directory. Never point tests at live data.
+The development entry point is com.projectmanager.Main. To use isolated data in IntelliJ add a VM option such as `-Dprojectmanager.data=D:\ProjectManagerTest`. New installations use `%LOCALAPPDATA%\ProjectManager\database\project.db`. If an earlier ledger exists and the new database is absent, Project Manager continues using that ledger in place. Check Settings → About for the active location. Logs are in the sibling logs directory. Never point tests at live data.
 
 ## Initial workflow
 
@@ -37,7 +37,7 @@ Amounts use two decimal places by default. Dates are inclusive. Income and expen
 
 ## Project layout
 
-- src/main/java/com/constructionmanager contains startup, controllers, database setup, JDBC repository, financial calculations and Excel export.
+- src/main/java/com/projectmanager contains startup, controllers, database setup, JDBC repository, financial calculations and Excel export.
 - src/main/resources contains FXML, CSS, Logback and versioned SQL migrations.
 - src/test/java contains financial, Excel, persistence and window tests.
 - .github/workflows/windows.yml runs Maven verification on a Windows runner when pushed to GitHub.
@@ -46,7 +46,7 @@ Amounts use two decimal places by default. Dates are inclusive. Income and expen
 
 The unsigned test installer is `dist\ProjectManager-1.0.0.exe`. It packages the portable image for the current Windows user. Its file hashes and shortcut selection were checked, but Windows Installer could not complete an administrative extraction in the build environment. Test installation and removal on a disposable Windows account before deployment. Use the portable version for local evaluation.
 
-Launch `dist\portable-20261218\ProjectManager\ProjectManager.exe` locally. To transfer the application, extract `dist\ProjectManager-1.0.0-portable-20261218.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses JDK 21 jpackage with the bundled JetBrains Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
+Launch `dist\ProjectManager\ProjectManager.exe` locally. To transfer the application, extract `dist\ProjectManager-1.0.0-portable-20261218.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses JDK 21 jpackage with the bundled JetBrains Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
 
 Use Collapse to switch to icon navigation. Hover over an icon to read its label. Closing the main window saves sidebar state, size, position and maximization locally. Tables with over 100 rows have Previous and Next controls. Sorting, totals and exports cover all matching records.
 
@@ -66,7 +66,7 @@ See [PLAN.md](PLAN.md) for remaining scope.
 
 ## Troubleshooting
 
-- If startup fails, close other instances and check `%LOCALAPPDATA%\ConstructionManager\logs\application.log`. Keep the database and any WAL files together.
+- If startup fails, close other instances and check `%LOCALAPPDATA%\ProjectManager\logs\application.log`. Keep the database and any WAL files together.
 - If Maven reports an unsupported release, compare `java -version` and `.\mvnw.cmd -v` with the JDK selected in IntelliJ. Use JDK 25 for both compilation and Maven.
 - If a restore is rejected, check schema version, currency precision and the presence of the linked files. Preserve the source archive and try a known good backup in an isolated directory.
 - If Windows setup fails, see the log path shown by the installer. The portable folder can run independently of Windows Installer.

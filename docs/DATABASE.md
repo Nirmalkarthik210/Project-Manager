@@ -1,8 +1,10 @@
 # Database reference
 
-The default ledger is `%LOCALAPPDATA%\ConstructionManager\database\construction.db`. The JVM property `construction.data` overrides the parent data directory. SQLite uses WAL, enforces foreign keys and waits up to five seconds for locks. The application holds a workspace lock while open. Use Backup & Restore to obtain a consistent database and its files.
+The default ledger is `%LOCALAPPDATA%\ProjectManager\database\project.db`. The JVM property `projectmanager.data` overrides the parent data directory. SQLite uses WAL, enforces foreign keys and waits up to five seconds for locks. The application holds a workspace lock while open. Use Backup & Restore to obtain a consistent database and its files.
 
 ## Tables and relationships
+
+Existing installations keep their original data directory if the new database is absent. Settings → About displays the active database. New archives use `database/project.db`. Restore accepts the previous archive name and format as well, subject to schema, integrity and precision checks.
 
 | Table | Purpose and relationships |
 |---|---|

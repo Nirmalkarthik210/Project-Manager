@@ -4,7 +4,7 @@
 
 The portable ZIP contains a complete 64-bit application folder. Extract it and launch ProjectManager.exe. The setup EXE contains a per-user MSI made from the same folder. Both include JavaFX, SQLite and a JetBrains Java 25 runtime. No separate Java installation is required to run the application.
 
-The offline installer is an unsigned test build. Close Project Manager and back up the data before testing it. Setup targets `%LOCALAPPDATA%\Programs\ProjectManager`, adds a Start menu entry and offers a desktop shortcut. Windows Settings → Apps → Installed apps is the intended removal path. Application data lives separately under `%LOCALAPPDATA%\ConstructionManager`. Do not combine the offline installer and the production WiX installer on one account. They use different upgrade identifiers.
+The offline installer is an unsigned test build. Close Project Manager and back up the data before testing it. Setup targets `%LOCALAPPDATA%\Programs\ProjectManager`, adds a Start menu entry and offers a desktop shortcut. Windows Settings → Apps → Installed apps is the intended removal path. Application data lives separately under `%LOCALAPPDATA%\ProjectManager`. Do not combine the offline installer and the production WiX installer on one account. They use different upgrade identifiers.
 
 Compare `Get-FileHash .\dist\ProjectManager-1.0.0.exe` with the corresponding entry in `dist\ProjectManager-1.0.0-SHA256.txt`. Checksums detect accidental changes. They do not authenticate the publisher.
 
@@ -25,7 +25,7 @@ The first batch command creates a portable image. The installer command builds a
 The local build used JDK 21 jpackage with a previously bundled Java 25 runtime. It did not regenerate the runtime with jlink. To package an already tested ProjectManager image, use Windows PowerShell 5.1 on x64 Windows with the .NET Framework 4.x C# compiler, Windows Installer automation, makecab and expand. Use a trusted, clean image and a fresh output folder. Your organization must permit running the local scripts.
 
 ```powershell
-.\packaging\Build-OfflineInstaller.ps1 -Image .\dist\portable-20261218\ProjectManager -Output .\target\offline-release
+.\packaging\Build-OfflineInstaller.ps1 -Image .\dist\ProjectManager -Output .\target\offline-release
 ```
 
 The build creates a cabinet, Windows Installer database and WinForms setup launcher. The test script extracts the embedded cabinet into a new verification directory, checks every file path and SHA-256 hash, and checks both shortcut targets. The launcher verifies its embedded MSI against the build output using the non-installing `--verify` option. Distribute only the final EXE. Keep the MSI and verification files for diagnostics.

@@ -350,7 +350,7 @@ project-manager/
 
 │   │   ├── java/
 
-│   │   │   └── com/constructionmanager/
+│   │   │   └── com/projectmanager/
 
 │   │   │       ├── Main.java
 
@@ -2310,7 +2310,7 @@ On Windows use:
 
 
 
-%LOCALAPPDATA%\\ConstructionManager\\
+%LOCALAPPDATA%\\ProjectManager\\
 
 
 
@@ -2318,11 +2318,11 @@ Directory structure:
 
 
 
-ConstructionManager/
+ProjectManager/
 
 &#x20;   database/
 
-&#x20;       construction.db
+&#x20;       project.db
 
 &#x20;   attachments/
 
@@ -2924,7 +2924,7 @@ Store logs in:
 
 
 
-%LOCALAPPDATA%\\ConstructionManager\\logs\\
+%LOCALAPPDATA%\\ProjectManager\\logs\\
 
 
 

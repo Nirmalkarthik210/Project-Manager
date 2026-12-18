@@ -1,6 +1,6 @@
 # Development guide
 
-Use JDK 25 and the Maven wrapper from the repository root. Run `.\mvnw.cmd -B verify` in a Windows desktop session and `.\mvnw.cmd javafx:run` for interactive work. For manual tests, set the JVM property `-Dconstruction.data=D:\ProjectManagerTest` in the IntelliJ run configuration. Use a new disposable directory.
+Use JDK 25 and the Maven wrapper from the repository root. Run `.\mvnw.cmd -B verify` in a Windows desktop session and `.\mvnw.cmd javafx:run` for interactive work. For manual tests, set the JVM property `-Dprojectmanager.data=D:\ProjectManagerTest` in the IntelliJ run configuration. Use a new disposable directory.
 
 ## Code map
 

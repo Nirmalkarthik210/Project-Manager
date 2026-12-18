@@ -50,8 +50,8 @@ The dashboard and project list now separate credits from amounts due. Income war
 
 ## Evidence
 
-- UI and filtering are in src/main/java/com/constructionmanager/controller/Workspace.java and Forms.java, with the shared layout in src/main/resources/fxml/workspace.fxml.
+- UI and filtering are in src/main/java/com/projectmanager/controller/Workspace.java and Forms.java, with the shared layout in src/main/resources/fxml/workspace.fxml.
 - Data and calculations are in repository/Ledger.java, service/FinancialCalculationService.java and the SQL migrations.
 - Recovery and exports are in service/Backups.java, report/ExcelReport.java and report/PdfExport.java.
-- Tests are under src/test/java/com/constructionmanager. The build script is build-windows.bat.
+- Tests are under src/test/java/com/projectmanager. The build script is build-windows.bat.
 
