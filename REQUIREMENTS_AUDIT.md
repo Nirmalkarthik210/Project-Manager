@@ -46,7 +46,7 @@ The dashboard and project list now separate credits from amounts due. Income war
 | 18 Backup | Saved destination, opt-in daily or weekly startup backup, retention, folder history and last backup date implemented. Verify external-drive failures and recovery on Windows. |
 | 19 Exports | Company details, PDF logo, supplier and project subtotals, printing and opening files implemented. Check regional currency symbols, long values and preview parity for every report. |
 | 21–22 Reliability | Test large datasets and avoid repeated full-ledger scans on the UI thread. |
-| 23–26 Delivery | Branded portable build launched with a temporary database. Verify full JDK 25 jlink runtime, WiX installer, shortcuts, upgrade and uninstall preservation. Complete documentation and optional development-only demo data. Windows CI remains unverified. |
+| 23–26 Delivery | Portable launch, offline setup payload, shortcut planning and documentation completed. Verify clean installation, upgrade and removal, full JDK 25 jlink and WiX packaging and Windows CI. Development-only demo data remains open. |
 
 ## Evidence
 

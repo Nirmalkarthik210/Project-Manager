@@ -2,6 +2,8 @@
 
 Offline, single-user Windows construction ledger. This is an initial development build. Use a disposable data directory until the integration tests and backup/restore checks pass.
 
+Project Manager uses Java 25, JavaFX, AtlantaFX, SQLite, Flyway, Apache POI, OpenPDF, Logback and Maven. See the [user guide](docs/USER_GUIDE.md), [database reference](docs/DATABASE.md), [development guide](docs/DEVELOPMENT.md) and [Windows packaging guide](docs/WINDOWS.md).
+
 ## Development
 
 Install a full JDK 25, set JAVA_HOME to that JDK and open pom.xml as a Maven project in IntelliJ IDEA. Select JDK 25 for both the project and Maven runner. Allow Maven Central access for the first dependency download. The GUI test needs a desktop session.
@@ -42,6 +44,8 @@ Amounts use two decimal places by default. Dates are inclusive. Income and expen
 
 ## Windows development build
 
+The unsigned test installer is `dist\ProjectManager-1.0.0.exe`. It packages the portable image for the current Windows user. Its file hashes and shortcut selection were checked, but Windows Installer could not complete an administrative extraction in the build environment. Test installation and removal on a disposable Windows account before deployment. Use the portable version for local evaluation.
+
 Launch `dist\portable-20261218\ProjectManager\ProjectManager.exe` locally. To transfer the application, extract `dist\ProjectManager-1.0.0-portable-20261218.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses JDK 21 jpackage with the bundled JetBrains Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
 
 Use Collapse to switch to icon navigation. Hover over an icon to read its label. Closing the main window saves sidebar state, size, position and maximization locally. Tables with over 100 rows have Previous and Next controls. Sorting, totals and exports cover all matching records.
@@ -59,6 +63,13 @@ Restore accepts matching schema and currency precision only. It validates and st
 For a production build with a full Windows JDK 25 set JAVA_HOME and run `build-windows.bat`. To also request the setup executable, install a compatible WiX toolset such as WiX 3.14 with candle and light on PATH and run `build-windows.bat installer`. Each build prints its own output path under target. These production packaging commands remain unverified.
 
 See [PLAN.md](PLAN.md) for remaining scope.
+
+## Troubleshooting
+
+- If startup fails, close other instances and check `%LOCALAPPDATA%\ConstructionManager\logs\application.log`. Keep the database and any WAL files together.
+- If Maven reports an unsupported release, compare `java -version` and `.\mvnw.cmd -v` with the JDK selected in IntelliJ. Use JDK 25 for both compilation and Maven.
+- If a restore is rejected, check schema version, currency precision and the presence of the linked files. Preserve the source archive and try a known good backup in an isolated directory.
+- If Windows setup fails, see the log path shown by the installer. The portable folder can run independently of Windows Installer.
 
 ## Transaction attachments
 
