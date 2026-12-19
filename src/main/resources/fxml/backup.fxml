@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="10">
+    <Label fx:id="locationLabel" wrapText="true"/>
+    <FlowPane hgap="10" vgap="6">
+        <Button fx:id="create" text="Create backup"/>
+        <Button fx:id="open" text="Open folder"/>
+        <Button fx:id="restore" text="Restore backup"/>
+    </FlowPane>
+    <VBox fx:id="preferences"/>
+    <Label fx:id="last" text="Checking backup history…"/>
+    <ListView fx:id="history" minHeight="70" VBox.vgrow="ALWAYS"/>
+</VBox>

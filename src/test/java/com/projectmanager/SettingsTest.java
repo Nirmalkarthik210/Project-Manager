@@ -48,11 +48,15 @@ class SettingsTest {
         var service=new Backups(paths,ledger.source());
         String logo=UUID.randomUUID()+".png";
         settings.save(Map.of("logo",logo));
-        var incomplete=service.create(root.resolve("backups"));
-        assertThrows(java.io.IOException.class,() -> service.inspect(incomplete));
+        var failure=assertThrows(java.io.IOException.class,() -> service.create(root.resolve("backups")));
+        assertEquals("Missing company logo",failure.getMessage());
         Files.writeString(root.resolve("attachments/company").resolve(logo),"logo");
         var complete=service.create(root.resolve("backups"));
         try (var staged=service.inspect(complete)) { assertNotNull(staged.description()); }
+        try (var zip=FileSystems.newFileSystem(complete)) {
+            Files.delete(zip.getPath("/attachments/company/"+logo));
+        }
+        assertThrows(java.io.IOException.class,() -> service.inspect(complete));
     }
 
     @Test void preferencesAndPrecision() throws Exception {

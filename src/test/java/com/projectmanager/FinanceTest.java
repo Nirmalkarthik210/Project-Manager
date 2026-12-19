@@ -63,6 +63,21 @@ class FinanceTest {
         check("353.33",bags.average(2));
     }
 
+    @Test void zeroBudgetAndInclusiveDates() {
+        var project=new Project(1,"Zero","House","Client",n(500),n(0),"Planned",false);
+        var data=List.of(new Entry(1,1,day.minusDays(1),Kind.EXPENSE,"Labor","","","",n(100)),
+            new Entry(1,1,day,Kind.PAYMENT,"Cash","","","",n(40)),
+            new Entry(1,1,day.plusDays(1),Kind.PAYMENT,"Cash","","","",n(60)));
+        var result=calc.summarize(List.of(project),data,new Period(day,day));
+        assertNull(result.utilization());
+        check("-100",result.remaining());
+        check("60",result.outstanding());
+        check("-40",result.cashFlow());
+        assertEquals(PaymentStatus.PARTIAL,PaymentStatus.of(n(100),result.paid()));
+        assertEquals(ProjectStatus.PLANNED,project.state());
+        assertThrows(IllegalArgumentException.class,()->PaymentStatus.of(n(100),n(101)));
+    }
+
     @Test void precision() {
         var item = new Item("Block",n(1),"Units",new BigDecimal("1.005"));
         check("2.02",calc.invoice(List.of(item,item)));

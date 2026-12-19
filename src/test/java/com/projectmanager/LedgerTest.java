@@ -14,6 +14,41 @@ import static com.projectmanager.FinanceTest.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LedgerTest {
+    @Test void customUnitAndIncorrectRate(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("database"));
+        Files.createDirectories(root.resolve("attachments"));
+        var paths=new AppPaths(root);
+        var ledger=new Ledger(Database.start(paths),new FinancialCalculationService(2));
+        long project=ledger.project(new Project(0,"A","House","Client",n(1000),n(800),"In Progress",false));
+        ledger.expense(new Ledger.Invoice(project,LocalDate.now(),1,"Demo","1","",n(0),
+            List.of(new Item("Stone",n(2),"  Half   Loads ",n(100))),n(0),1));
+        assertTrue(new Ledger(Database.start(paths),ledger.calc()).snapshot().units().contains("Half Loads"));
+        var backups=new com.projectmanager.service.Backups(paths,ledger.source());
+        var folder=root.resolve("backups");
+        backups.create(folder);
+        try (var c=ledger.source().getConnection(); var stmt=c.createStatement()) {
+            stmt.executeUpdate("UPDATE expense_items SET rate='101'");
+            Ledger.verifyInvoices(c,null);
+        }
+        var error=assertThrows(SQLException.class,()->backups.create(folder));
+        assertTrue(error.getMessage().contains("Incorrect amount"));
+        assertEquals(1,backups.history(folder).size());
+    }
+    @Test void rejectsInconsistentMaterialTotals(@TempDir Path root) throws Exception {
+        Files.createDirectory(root.resolve("database"));
+        var ledger=new Ledger(Database.start(new AppPaths(root)),new FinancialCalculationService(2));
+        long project=ledger.project(new Project(0,"A","House","Client",n(1000),n(800),"In Progress",false));
+        long invoice=ledger.expense(new Ledger.Invoice(project,LocalDate.now(),1,"Test","1","",n(0),
+            List.of(new Item("Sand",n(2),"Tons",n(100))),n(0),1));
+        try (var c=ledger.source().getConnection(); var stmt=c.createStatement()) {
+            Ledger.verifyInvoices(c,null);
+            stmt.executeUpdate("UPDATE expense_items SET amount=amount+1");
+            assertThrows(SQLException.class,()->Ledger.verifyInvoices(c,invoice));
+            stmt.executeUpdate("DELETE FROM expense_items");
+            assertThrows(SQLException.class,()->Ledger.verifyInvoices(c,null));
+        }
+    }
+
     @Test void previousWorkspaceRemainsUsable(@TempDir Path root) throws Exception {
         var fresh=AppPaths.forUser(root);
         assertEquals(root.resolve("ProjectManager/database/project.db"),fresh.database());
@@ -133,6 +168,28 @@ class LedgerTest {
         ledger.removeProject(project);
         assertTrue(ledger.snapshot().projects().isEmpty());
     }
+    private static void verifyReports(Ledger.Snapshot data,FinancialCalculationService calc,LocalDate date,boolean settled) {
+        var reports=new com.projectmanager.report.FinancialReports(calc);
+        for (var type:com.projectmanager.report.FinancialReports.Type.values()) {
+            if (type==com.projectmanager.report.FinancialReports.Type.MATERIAL) {
+                check("55000",calc.invoice(data.purchases().stream().map(Purchase::item).toList()));
+                assertEquals(2,data.purchases().size());
+                continue;
+            }
+            var result=reports.build(type,data,data.projects(),new Period(date,date),"");
+            String expected=switch(type) {
+                case PROJECT, MONTHLY, CASH -> settled?"200000":"220000";
+                case CLIENT -> "700000";
+                case INCOME -> "300000";
+                case EXPENSE, CATEGORY -> "100000";
+                case COMPARISON -> "200000";
+                case OUTSTANDING -> settled?"0":"20000";
+                case MATERIAL -> throw new AssertionError();
+            };
+            check(expected,result.total());
+        }
+    }
+
     @Test void reopen(@TempDir Path root) throws Exception {
         Files.createDirectories(root.resolve("database"));
         var paths = new AppPaths(root);
@@ -145,6 +202,7 @@ class LedgerTest {
         long invoice = ledger.expense(new Ledger.Invoice(project,date,1,"ABC Traders","1","",n(0),lines,n(35000),1));
         ledger.expense(new Ledger.Invoice(project,date,2,"","","Labor",n(45000),List.of(),n(45000),1));
         var before = ledger.snapshot();
+        verifyReports(before,calc,date,false);
         check("220000",calc.summarize(before.projects(),before.entries(),new Period(date,date)).cashFlow());
         assertThrows(SQLException.class,() -> ledger.pay(invoice,date,n(20001),1,""));
         ledger.pay(invoice,date,n(20000),1,"");
@@ -153,6 +211,7 @@ class LedgerTest {
         files.save(before.entries().stream().filter(e -> e.kind()==Kind.EXPENSE).findFirst().orElseThrow(),
             null,Files.writeString(root.resolve("invoice.pdf"),"linked"));
         var after = new Ledger(Database.start(paths),calc).snapshot();
+        verifyReports(after,calc,date,true);
         assertEquals(before.purchases(),after.purchases());
         assertEquals(2,after.purchases().size());
         check("55000",calc.invoice(after.purchases().stream().map(Purchase::item).toList()));
@@ -177,6 +236,7 @@ class LedgerTest {
             assertTrue(Files.exists(staged.restore()));
         }
         assertEquals(after,copy.snapshot());
+        verifyReports(copy.snapshot(),calc,date,true);
         assertEquals("linked",Files.readString(new com.projectmanager.service.Attachments(fresh,copy)
             .file(copy.snapshot().attachments().getFirst())));
         assertEquals("sample",Files.readString(fresh.root().resolve("attachments/expenses/test.pdf")));

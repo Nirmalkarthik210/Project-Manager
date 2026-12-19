@@ -7,7 +7,7 @@
       <Button fx:id="toggleNav" onAction="#toggleNavigation" text="Collapse" maxWidth="Infinity"/>
       <Label fx:id="brand" text="Project&#10;Manager" styleClass="brand"/>
       <VBox fx:id="nav" spacing="6" VBox.vgrow="ALWAYS"/>
-      <Label fx:id="footer" text="OFFLINE    /    1.0.0"/>
+      <Label fx:id="footer" text="OFFLINE    /    1.0.2"/>
     </VBox>
   </left>
   <center>

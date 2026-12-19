@@ -56,6 +56,7 @@ final class Forms {
             var box = add(label,new ComboBox<T>());
             box.getItems().addAll(values);
             box.getSelectionModel().selectFirst();
+            Suggestions.enable(box);
             return box;
         }
     }
@@ -132,11 +133,11 @@ final class Forms {
         var start = f.add("Start date",new DatePicker(details.start()));
         var expected = f.add("Expected finish",new DatePicker(details.expected()));
         var completed = f.add("Actual finish",new DatePicker(details.completed()));
-        var status = f.choose("Status",List.of("Planned","In Progress","On Hold","Completed","Cancelled"));
+        var status = f.choose("Status",List.of(ProjectStatus.values()));
         var notes = f.multiline("Notes",details.notes());
         var archived = new CheckBox("Archived");
         if (old!=null) {
-            status.setValue(old.status());
+            status.setValue(old.state());
             archived.setSelected(old.archived());
             f.add("Visibility",archived);
         }
@@ -195,7 +196,11 @@ final class Forms {
     private static ComboBox<String> editable(List<String> values) {
         var box = new ComboBox<String>();
         box.setEditable(true);
-        box.getItems().addAll(values.stream().distinct().sorted().toList());
+        var names=new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        values.stream().distinct().map(com.projectmanager.service.FinancialCalculationService::clean)
+            .filter(s -> !s.isEmpty()).forEach(names::add);
+        box.getItems().addAll(names);
+        Suggestions.enable(box);
         return box;
     }
 

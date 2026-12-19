@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="10">
+    <HBox fx:id="actions" spacing="10" alignment="CENTER_LEFT"/>
+    <FlowPane fx:id="filters" hgap="10" vgap="6"/>
+    <StackPane fx:id="records" minHeight="0" VBox.vgrow="ALWAYS"/>
+    <HBox fx:id="summary" spacing="10" alignment="CENTER_LEFT" visible="false" managed="false"/>
+</VBox>

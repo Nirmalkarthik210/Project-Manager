@@ -6,6 +6,10 @@ Choose currency precision before creating the first project. Enter the company d
 
 Choose **Add project** on Dashboard. Enter a unique code, name, client, contract amount and budget. Enter optional contact information and dates. Save with Ctrl+S. Open Projects, select the row and choose **View details** to see the budget and related records. Archiving keeps the records available for historical reports.
 
+## Find records
+
+Focus a project or filter dropdown and type part of a name. Select a suggestion or press Enter for the first match. Escape clears the search. Editable supplier, material and unit fields also accept new names. Custom units from saved invoices are available on later entries. The suggestions ignore case and extra spaces.
+
 ## Record costs and payments
 
 1. Choose **Add expense**, check the project and date, and select a category. Enter supplier, invoice number, description and due date where applicable.

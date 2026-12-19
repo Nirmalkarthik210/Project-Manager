@@ -24,6 +24,7 @@ public class ProjectManagerApp extends Application {
             lock = java.nio.channels.FileChannel.open(paths.root().resolve("workspace.lock"),
                 java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.WRITE);
             if (lock.tryLock()==null) throw new IllegalStateException("Workspace already open");
+            com.projectmanager.service.Backups.recover(paths);
             var source = Database.start(paths);
             try (var c = source.getConnection(); var s = c.prepareStatement("SELECT value FROM settings WHERE key='scale'");
                  var r = s.executeQuery()) {

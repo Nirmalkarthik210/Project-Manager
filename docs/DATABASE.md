@@ -22,6 +22,10 @@ Projects referenced by transactions cannot be deleted. Removing an expense casca
 
 ## Financial rules
 
+Saving an invoice checks its stored line amounts against the invoice total. Backup creation extracts and checks the temporary archive before publishing it or rotating older copies. Allow free space in the workspace for the database snapshot and one uncompressed copy of the backup.
+
+During restore, `restore.pending` identifies the directory holding the original database and attachments. The app removes this marker after the replacement passes validation. If the app stops mid-restore, the next startup takes the workspace lock and rolls back the swap before opening SQLite. Leave the marker and `previous-*` folders intact during recovery. Displaced files may remain there after rollback for inspection.
+
 Money is stored as integer minor units with one scale per database. A scale of two stores 123.45 as 12345. The scale is locked while projects exist. Quantities and rates use decimal text. Each line is quantity times rate rounded half up at the configured scale. Invoice totals sum rounded lines. The weighted rate divides total line cost by total quantity for the same supplier, material and unit.
 
 Income, invoiced costs and payments use their respective transaction dates within the inclusive period. Cash flow equals receipts less actual expense payments. Outstanding costs include invoices through the end date less payments through that date. Payment triggers reject overpayment and invoice reductions below payments already made.

@@ -52,7 +52,12 @@ class WorkspaceTest {
         var ledger = new Ledger(Database.start(new AppPaths(root)),new FinancialCalculationService(2));
         var amount=java.math.BigDecimal.TEN;
         long projectId=ledger.project(new FinancialCalculationService.Project(0,"P1","House","Client",amount,amount,"Planned",false));
-        ledger.project(new FinancialCalculationService.Project(0,"P2","Shop","Client",amount,amount,"Planned",false));
+        long shop=ledger.project(new FinancialCalculationService.Project(0,"P2","Shop","Client",amount,amount,"Planned",false));
+        for (int i=0;i<10;i++) {
+            ledger.expense(new Ledger.Invoice(shop,LocalDate.now().minusDays(2),1,"Merchant "+i,"M"+i,"",
+                java.math.BigDecimal.ZERO,java.util.List.of(new FinancialCalculationService.Item(
+                    "Sand",java.math.BigDecimal.ONE,"Tons",amount)),java.math.BigDecimal.ZERO,1));
+        }
         ledger.income(projectId,LocalDate.now(),1,amount,1,"","Deposit");
         ledger.expense(new Ledger.Invoice(projectId,LocalDate.now().minusDays(1),1,"Supplier","INV","",
             java.math.BigDecimal.ZERO,java.util.List.of(new FinancialCalculationService.Item(
@@ -85,6 +90,7 @@ class WorkspaceTest {
                             toggle.fire();
                             assertFalse(workspace.isCollapsed());
                             com.projectmanager.controller.WorkspaceChecks.pagination();
+                            com.projectmanager.controller.WorkspaceChecks.suggestions();
                             com.projectmanager.controller.WorkspaceChecks.discardAndSave();
                             var from = (DatePicker)view.lookup("#from");
                             from.setValue(LocalDate.of(2026,2,1));
@@ -163,6 +169,14 @@ class WorkspaceTest {
                                 assertNotNull(view.lookup("#scopeButton"),type.title);
                                 assertNotNull(view.lookup("#printReport"),type.title);
                                 assertNotNull(view.lookup(".table-view"),type.title);
+                                if (type==com.projectmanager.report.FinancialReports.Type.MATERIAL) {
+                                    checkSupplierPages(view);
+                                    view.lookupAll(".button").stream().filter(Button.class::isInstance)
+                                        .map(Button.class::cast).filter(b -> "Show summary".equals(b.getText()))
+                                        .findFirst().orElseThrow().fire();
+                                    view.applyCss();
+                                    checkSupplierPages(view);
+                                }
                                 view.lookupAll(".button").stream().filter(Button.class::isInstance)
                                     .map(Button.class::cast).filter(b -> "All reports".equals(b.getText()))
                                     .findFirst().orElseThrow().fire();
@@ -193,6 +207,8 @@ class WorkspaceTest {
                             view.lookupAll(".button").stream().filter(Button.class::isInstance).map(Button.class::cast)
                                 .filter(b -> "Back to projects".equals(b.getText())).findFirst().orElseThrow().fire();
                             assertEquals(2,((TableView<?>)view.lookup(".table-view")).getItems().size());
+                            FinancialWorkflow.run(root.resolve("acceptance"));
+                            FinancialWorkflow.largeWorkspace(root.resolve("large-ui"));
                             ready.complete(null);
                         } catch (Throwable e) { ready.completeExceptionally(e); }
                         finally { stage.close(); }
@@ -201,8 +217,36 @@ class WorkspaceTest {
                 workspace.refresh();
             } catch (Throwable e) { ready.completeExceptionally(e); }
         });
-        try { ready.get(30,TimeUnit.SECONDS); }
+        try { ready.get(60,TimeUnit.SECONDS); }
         finally { Platform.exit(); }
+    }
+
+    private static void checkSupplierPages(Parent view) {
+        var pages=(Pagination)view.lookup(".pagination");
+        assertEquals(2,pages.getPageCount());
+        assertEquals(10,pages.lookupAll(".titled-pane").size());
+        ((Button)pages.lookup(".right-arrow-button")).fire();
+        // Wait for the actual page transition while allowing JavaFX to render pulses.
+        var wait=new javafx.animation.AnimationTimer() {
+            final long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(4);
+            @Override public void handle(long now) {
+                var panes=pages.lookupAll(".titled-pane");
+                if (System.nanoTime()>deadline || (panes.size()==1 &&
+                        ((TitledPane)panes.iterator().next()).getText().startsWith("Supplier"))) {
+                    stop();
+                    Platform.runLater(()->Platform.exitNestedEventLoop(this,null));
+                }
+            }
+        };
+        wait.start();
+        Platform.enterNestedEventLoop(wait);
+        assertEquals(1,pages.getCurrentPageIndex());
+        var sections=pages.lookupAll(".titled-pane");
+        assertEquals(1,sections.size());
+        var supplier=(TitledPane)sections.iterator().next();
+        assertTrue(supplier.getText().startsWith("Supplier"));
+        assertTrue(supplier.getText().contains("20"));
+        assertEquals(1,((TableView<?>)supplier.getContent()).getItems().size());
     }
 }
 

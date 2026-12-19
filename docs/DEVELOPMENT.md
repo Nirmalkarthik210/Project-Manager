@@ -12,8 +12,24 @@ Use JDK 25 and the Maven wrapper from the repository root. Run `.\mvnw.cmd -B ve
 | service | Decimal calculations, attachment copies, backup creation and staged restore |
 | controller | Workspace navigation, forms, settings, chart rendering, pagination and edit guards |
 | report | Filtered report rows, totals, company profile and Excel and PDF writers |
-| src/main/resources | Shared FXML, CSS, icons, logging and SQL migrations |
+| src/main/resources | Workspace and page FXML, CSS, icons, logging and SQL migrations |
 | packaging | Offline Windows Installer creation and payload verification |
+
+## Page boundaries
+
+Workspace owns navigation, shared project and date filters, background work and report actions. PageLoader mounts the dashboard, report catalog, settings and backup layouts. RecordsPage shares the list layout across Projects, Expenses and Income. Project details, forms and report detail tables are still built in Java. Add a new page controller and FXML in the corresponding packages and exercise navigation in WorkspaceTest.
+
+## Temporary demo ledger
+
+With JDK 25 on PATH, run the following from the repository root after extracting the 1.0.2 portable folder to the indicated location. DemoData is a test-only entry point. It requires a new directory and leaves installed data alone.
+
+```powershell
+.\mvnw.cmd -B test-compile
+$demo = Join-Path $PWD ("target\demo-" + [guid]::NewGuid())
+$cp = 'target\test-classes;dist\RC-1.0.2\ProjectManager\app\*'
+java -cp $cp com.projectmanager.DemoData $demo
+java "-Dprojectmanager.data=$demo" -cp $cp com.projectmanager.Main
+```
 
 ## Make changes
 

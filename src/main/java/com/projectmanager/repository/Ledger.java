@@ -160,13 +160,8 @@ public record Ledger(DataSource source, FinancialCalculationService calc) {
 
     public long saveExpense(long existing,Invoice inv) throws SQLException {
         boolean material = inv.category==1;
-        if (material && (inv.supplier.isBlank() || inv.number.isBlank()))
-            throw new IllegalArgumentException("Enter supplier and invoice number");
-        if (!material && !inv.items.isEmpty()) throw new IllegalArgumentException("Select Materials");
-        long total = calc.minor(material ? calc.invoice(inv.items) : inv.amount);
-        long paid = calc.minor(inv.paid);
-        if (paid>total || total==0) throw new IllegalArgumentException("Check invoice amount and payment");
-        if (existing!=0 && paid!=0) throw new IllegalArgumentException("Use payment history to change payments");
+        long total=calc.invoiceTotal(material,inv.supplier,inv.number,inv.items,inv.amount,inv.paid,existing!=0);
+        long paid=calc.minor(inv.paid);
         return transaction(c -> {
             long id;
             if (existing!=0) {
@@ -193,9 +188,27 @@ public record Ledger(DataSource source, FinancialCalculationService calc) {
             for (var i : inv.items)
                 write(c,"INSERT INTO expense_items(expense_id,material,quantity,unit,rate,amount) VALUES(?,?,?,?,?,?)",
                     id,i.material(),i.quantity().toPlainString(),i.unit(),i.rate().toPlainString(),calc.minor(calc.line(i)));
+            verifyInvoices(c, id);
             if (paid>0) addPayment(c,id,inv.date,paid,inv.method,"","");
             return id;
         });
+    }
+
+    public static void verifyInvoices(Connection c, Long invoice) throws SQLException {
+        String sql = """
+            SELECT e.id FROM expenses e LEFT JOIN expense_items i ON i.expense_id=e.id
+            """ + (invoice == null ? "" : " WHERE e.id=? ") + """
+            GROUP BY e.id
+            HAVING (e.category_id=1 AND e.amount<>coalesce(sum(i.amount),0))
+                OR (e.category_id<>1 AND count(i.id)>0)
+            LIMIT 1
+            """;
+        try (var stmt=c.prepareStatement(sql)) {
+            if (invoice!=null) stmt.setLong(1,invoice);
+            try (var row=stmt.executeQuery()) {
+                if (row.next()) throw new SQLException("Material total mismatch for expense "+row.getLong(1));
+            }
+        }
     }
 
     private static void addPayment(Connection c,long invoice,LocalDate date,long amount,long method,String ref,String notes) throws SQLException {
@@ -272,7 +285,13 @@ public record Ledger(DataSource source, FinancialCalculationService calc) {
             query(c,"SELECT id,name,contract,archived FROM income_types",
                 r -> new Option(r.getLong(1),r.getString(2),r.getBoolean(3),r.getBoolean(4))),
             query(c,"SELECT id,name,archived FROM payment_methods",option),
-            query(c,"SELECT name FROM material_units WHERE archived=0",r -> r.getString(1)),
+            query(c,"""
+                SELECT name FROM material_units WHERE archived=0
+                UNION ALL
+                SELECT DISTINCT unit FROM expense_items i
+                WHERE NOT EXISTS (SELECT 1 FROM material_units u WHERE u.name=i.unit)
+                ORDER BY 1
+                """,r -> r.getString(1)),
             query(c,"SELECT id,coalesce(expense_id,income_id),expense_id IS NOT NULL,path,original_name FROM attachments ORDER BY id",
                 r -> new Attachment(r.getLong(1),r.getLong(2),r.getBoolean(3),r.getString(4),r.getString(5)))));
     }

@@ -1,6 +1,6 @@
 # Project Manager
 
-Offline, single-user Windows construction ledger. This is an initial development build. Use a disposable data directory until the integration tests and backup/restore checks pass.
+Offline, single-user Windows construction ledger. Version 1.0.2 is a release candidate. Review [the requirements audit](REQUIREMENTS_AUDIT.md) before live use.
 
 Project Manager uses Java 25, JavaFX, AtlantaFX, SQLite, Flyway, Apache POI, OpenPDF, Logback and Maven. See the [user guide](docs/USER_GUIDE.md), [database reference](docs/DATABASE.md), [development guide](docs/DEVELOPMENT.md) and [Windows packaging guide](docs/WINDOWS.md).
 
@@ -44,9 +44,9 @@ Amounts use two decimal places by default. Dates are inclusive. Income and expen
 
 ## Windows development build
 
-The unsigned test installer is `dist\ProjectManager-1.0.0.exe`. It packages the portable image for the current Windows user. Its file hashes and shortcut selection were checked, but Windows Installer could not complete an administrative extraction in the build environment. Test installation and removal on a disposable Windows account before deployment. Use the portable version for local evaluation.
+The unsigned 1.0.2 test installer is `dist\RC-1.0.2\setup\ProjectManager-1.0.2.exe`. Administrative extraction and upgrade metadata checks against 1.0.1 passed. Installation, upgrade and removal still need a clean Windows test. Use the portable version for local evaluation.
 
-Launch `dist\ProjectManager\ProjectManager.exe` locally. To transfer the application, extract `dist\ProjectManager-1.0.0-portable-20261218.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses JDK 21 jpackage with the bundled JetBrains Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
+Launch `dist\RC-1.0.2\ProjectManager\ProjectManager.exe` locally. To transfer the application, extract `dist\RC-1.0.2\ProjectManager-1.0.2-portable.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses Temurin JDK 25 jlink and jpackage with a bundled Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
 
 Use Collapse to switch to icon navigation. Hover over an icon to read its label. Closing the main window saves sidebar state, size, position and maximization locally. Tables with over 100 rows have Previous and Next controls. Sorting, totals and exports cover all matching records.
 

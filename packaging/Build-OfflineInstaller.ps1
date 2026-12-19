@@ -2,15 +2,34 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Image,
-    [Parameter(Mandatory)][string]$Output
+    [Parameter(Mandatory)][string]$Output,
+    [string]$PreviousMsi,
+    [ValidatePattern('^[A-Fa-f0-9]{40}$')][string]$SigningThumbprint,
+    [uri]$TimestampServer
 )
 $ErrorActionPreference='Stop'
+if ($SigningThumbprint) {
+    $cert=Get-ChildItem Cert:\CurrentUser\My,Cert:\LocalMachine\My -CodeSigningCert |
+        Where-Object { $_.Thumbprint -eq $SigningThumbprint -and $_.HasPrivateKey -and
+            $_.NotBefore -le (Get-Date) -and $_.NotAfter -gt (Get-Date) } | Select-Object -First 1
+    if (!$cert -or !$cert.Verify()) { throw 'A trusted, valid code-signing certificate with its private key is required.' }
+    if (!$TimestampServer -or $TimestampServer.Scheme -ne 'https') { throw 'Provide an HTTPS timestamp server for signing.' }
+} elseif ($TimestampServer) { throw 'Specify the signing certificate thumbprint.' }
+function Set-PackageSignature([string]$Path) {
+    if (!$SigningThumbprint) { return }
+    $signature=Set-AuthenticodeSignature -LiteralPath $Path -Certificate $cert -HashAlgorithm SHA256 -TimestampServer $TimestampServer.AbsoluteUri
+    $verified=Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid' -or $verified.Status -ne 'Valid' -or
+        $verified.SignerCertificate.Thumbprint -ne $SigningThumbprint -or !$verified.TimeStamperCertificate) {
+        throw "Signing or timestamp verification failed for $Path"
+    }
+}
 $root=(Resolve-Path -LiteralPath $Image).Path
-$version='1.0.0'
+$version='1.0.2'
 $title='Project Manager'
 $upgrade='{8FCD7F98-14AC-4361-8893-0FFD606A26A9}'
 $icon=(Resolve-Path -LiteralPath "$PSScriptRoot\..\src\main\resources\icons\project.ico").Path
-foreach ($required in 'ProjectManager.exe','app\ProjectManager.cfg','app\project-manager-1.0.0.jar','runtime\bin\server\jvm.dll') {
+foreach ($required in 'ProjectManager.exe','app\ProjectManager.cfg',"app\project-manager-$version.jar",'runtime\bin\server\jvm.dll') {
     if (!(Test-Path -LiteralPath (Join-Path $root $required) -PathType Leaf)) { throw "Missing $required" }
 }
 $destination=(New-Item -ItemType Directory -Path $Output -Force).FullName
@@ -149,11 +168,13 @@ foreach ($entry in @{2='Installation Database';3=$title;4='Project Manager';7='x
 Invoke-InstallerMethod $summary Persist
 Invoke-InstallerMethod $db Commit
 Copy-Item -LiteralPath "$work\package.msi" -Destination "$base.msi"
+Set-PackageSignature "$base.msi"
 Write-Output "$base.msi"
-& "$PSScriptRoot\Test-OfflineInstaller.ps1" -Msi "$base.msi" -Image $root
+& "$PSScriptRoot\Test-OfflineInstaller.ps1" -Msi "$base.msi" -Image $root -PreviousMsi $PreviousMsi
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 & $compiler /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$icon" "/out:$base.exe" "/resource:$base.msi,ProjectManager.msi" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "$PSScriptRoot\Setup.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed.' }
+Set-PackageSignature "$base.exe"
 $digest=(Get-FileHash -LiteralPath "$base.msi").Hash
 $check=Start-Process -FilePath "$base.exe" -ArgumentList @('--verify',$digest) -WindowStyle Hidden -PassThru -Wait
 if ($check.ExitCode -ne 0) { throw 'Embedded Windows Installer payload verification failed.' }

@@ -87,7 +87,7 @@ public record FinancialReports(FinancialCalculationService calc) {
                     var settled=paid.getOrDefault(e.id(),ZERO);
                     var due=e.amount().subtract(settled);
                     if (type.cumulative() && due.signum()<=0) continue;
-                    var status=due.signum()==0?"Paid":settled.signum()==0?"Unpaid":"Partially paid";
+                    var status=PaymentStatus.of(e.amount(),settled).sentenceCase();
                     var project=names.get(e.project()).toString();
                     if (matches(term,project,e.category(),e.party(),e.reference(),e.description(),status))
                         rows.add(List.of(e.date(),project,e.category(),text(e.party()),text(e.reference()),e.amount(),settled,due,status));

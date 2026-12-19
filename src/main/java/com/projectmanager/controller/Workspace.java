@@ -49,7 +49,8 @@ public final class Workspace {
     private boolean opening;
     private int settingsTab;
     private Ledger.Snapshot data;
-    private final Project all = new Project(0,"","All Projects","",BigDecimal.ZERO,BigDecimal.ZERO,"",false);
+    private final Map<Long,String> projectNames=new HashMap<>();
+    private final Project all = new Project(0,"","All Projects","",BigDecimal.ZERO,BigDecimal.ZERO,"Planned",false);
     private Forms forms;
     private boolean updating;
     private boolean summary;
@@ -95,6 +96,8 @@ public final class Workspace {
         dashboardControls.visibleProperty().bind(title.textProperty().isEqualTo("Dashboard"));
         dashboardControls.managedProperty().bind(dashboardControls.visibleProperty());
         dashboardProject.setItems(filter.getItems());
+        Suggestions.enable(filter);
+        Suggestions.enable(dashboardProject);
         dashboardProject.valueProperty().bindBidirectional(filter.valueProperty());
         dashboardSearch.textProperty().bindBidirectional(search.textProperty());
         dashboardFrom.valueProperty().bindBidirectional(from.valueProperty());
@@ -310,6 +313,8 @@ public final class Workspace {
                 javafx.application.Application.setUserAgentStylesheet(theme);
             today.setText(formatDate(LocalDate.now()));
             data = task.getValue();
+            projectNames.clear();
+            data.projects().forEach(p -> projectNames.put(p.id(),p.name()));
             filter.getItems().setAll(all);
             filter.getItems().addAll(data.projects());
             long selectedId=first?Long.parseLong(preferences.get("defaultProject","0")):old==null?0:old.id();
@@ -364,7 +369,7 @@ public final class Workspace {
         return value.toString().toLowerCase(Locale.ROOT).contains(search.getText().strip().toLowerCase(Locale.ROOT));
     }
     private String project(long id) {
-        return data.projects().stream().filter(p -> p.id()==id).findFirst().orElseThrow().name();
+        return Objects.requireNonNull(projectNames.get(id),"Missing project "+id);
     }
     private String formatDate(LocalDate date) {
         return date.format(java.time.format.DateTimeFormatter.ofPattern(preferences.get("dateFormat","yyyy-MM-dd")));
@@ -415,13 +420,13 @@ public final class Workspace {
             return;
         }
         if (reportType!=null) { reportPage(projects,period); return; }
-        var entries = data.entries().stream().filter(e -> selected(e.project()) && period.includes(e.date()))
-            .filter(e -> !title.getText().equals("Dashboard") || matches(e.date()+" "+project(e.project())+" "+
-                e.category()+" "+e.party()+" "+e.reference()+" "+e.description()+" "+e.amount())).toList();
+        var entries = data.entries().stream().filter(e -> selected(e.project()) && period.includes(e.date()));
+        boolean noSearch=search.getText().isBlank();
         switch (title.getText()) {
-            case "Expenses" -> transactions(entries.stream().filter(e -> e.kind()==Kind.EXPENSE).toList(),true,end);
-            case "Income" -> transactions(entries.stream().filter(e -> e.kind()==Kind.CONTRACT || e.kind()==Kind.OTHER).toList(),false,end);
-            default -> dashboard(projects,period,entries);
+            case "Expenses" -> transactions(entries.filter(e -> e.kind()==Kind.EXPENSE).toList(),true,end);
+            case "Income" -> transactions(entries.filter(e -> e.kind()==Kind.CONTRACT || e.kind()==Kind.OTHER).toList(),false,end);
+            default -> dashboard(projects,period,entries.filter(e -> noSearch || matches(e.date()+" "+project(e.project())+" "+
+                e.category()+" "+e.party()+" "+e.reference()+" "+e.description()+" "+e.amount())).limit(20).toList());
         }
     }
 
@@ -444,6 +449,7 @@ public final class Workspace {
         dialog.initOwner(root.getScene().getWindow());
         dialog.setTitle(reportType.title+" filters");
         var project=new ComboBox<Project>();
+        Suggestions.enable(project);
         project.getItems().setAll(filter.getItems());
         project.setValue(filter.getValue());
         project.setMaxWidth(Double.MAX_VALUE);
@@ -490,53 +496,9 @@ public final class Workspace {
     }
 
     private void reportCatalog() {
-        reportSearch=new TextField(reportSearch==null?"":reportSearch.getText());
-        reportSearch.setPromptText("Find a report");
-        page.getChildren().add(reportSearch);
-        var grid=new GridPane(12,12);
-        for (int i=0;i<2;i++) {
-            var column=new ColumnConstraints();
-            column.setPercentWidth(50);
-            grid.getColumnConstraints().add(column);
-        }
-        var empty=new Label("No matching reports");
-        reportSearch.textProperty().addListener((o,a,b) -> fillCatalog(grid,empty));
-        fillCatalog(grid,empty);
-        var scroll=new ScrollPane(grid);
-        scroll.setFitToWidth(true);
-        scroll.getStyleClass().add("form-scroll");
-        VBox.setVgrow(scroll,Priority.ALWAYS);
-        page.getChildren().addAll(empty,scroll);
-    }
-
-    private void fillCatalog(GridPane grid,Label empty) {
-        grid.getChildren().clear();
-        int index=0;
-        for (var type:Type.values()) {
-            if (!(type.title+" "+type.description).toLowerCase(Locale.ROOT)
-                .contains(reportSearch.getText().strip().toLowerCase(Locale.ROOT))) continue;
-            var button=action(type.title,() -> chooseReport(type));
-            button.setId("report-"+type.name());
-            var icon=FontIcon.of(org.kordamp.ikonli.feather.Feather.valueOf(type.icon.toUpperCase(Locale.ROOT).replace('-','_')),20,Color.DODGERBLUE);
-            var heading=new Label(type.title);
-            heading.getStyleClass().add("report-heading");
-            var description=new Label(type.description);
-            button.setPrefHeight(78);
-            button.setMinHeight(78);
-            button.setAccessibleText(type.title);
-            button.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            var labels=new VBox(3,heading,description);
-            labels.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            var body=new HBox(14,icon,labels);
-            body.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            button.setGraphic(body);
-            button.setMaxWidth(Double.MAX_VALUE);
-            button.getStyleClass().add("report-card");
-            grid.add(button,index%2,index/2);
-            index++;
-        }
-        empty.setVisible(index==0);
-        empty.setManaged(index==0);
+        String term=reportSearch==null?"":reportSearch.getText();
+        reportSearch=PageLoader.mount(page,"reports",new ReportCatalog(this::chooseReport)).search();
+        reportSearch.setText(term);
     }
 
     private void reportPage(List<Project> projects,Period period) {
@@ -587,7 +549,7 @@ public final class Workspace {
     }
 
     private void settings() {
-        var tabs=settingsView().tabs();
+        var tabs=PageLoader.mount(page,"settings",new SettingsPage()).configure(settingsView(),() -> navigate("Backup & Restore"));
         tabs.getSelectionModel().select(settingsTab);
         settingsFields=((ScrollPane)tabs.getSelectionModel().getSelectedItem().getContent()).getContent();
         edits=new EditGuard(settingsFields);
@@ -600,37 +562,14 @@ public final class Workspace {
             settingsTab=b.intValue();
             render();
         });
-        VBox.setVgrow(tabs,Priority.ALWAYS);
-        page.getChildren().addAll(tabs,action("Backup & Restore",() -> navigate("Backup & Restore")));
     }
 
     private void backupPage() {
-        var last=new Label("Checking backup history…");
-        var history=new ListView<String>();
-        history.setMinHeight(70);
-        VBox.setVgrow(history,Priority.ALWAYS);
-        var location=folder;
-        var task=new Task<List<Backups.History>>() {
-            @Override protected List<Backups.History> call() throws Exception {
-                return backups.history(location);
-            }
-        };
-        task.setOnSucceeded(e -> {
-            var rows=task.getValue();
-            last.setText(rows.isEmpty()?"No backups in this folder":"Last backup    "+rows.getFirst().created().withNano(0).toString().replace('T',' '));
-            for (var row:rows) history.getItems().add((row.automatic()?"Automatic":"Manual")+"    "+row.file().getFileName());
-        });
-        task.setOnFailed(e -> last.setText("Backup folder unavailable"));
-        Thread.ofVirtual().start(task);
         settingsFields=settingsView().backupControls();
         edits=new EditGuard(settingsFields);
-        page.getChildren().addAll(new Label("Current backup folder    "+folder),
-            new FlowPane(10,6,action("Create backup",() -> {
-                if (allowLeave()) run(() -> backups.create(folder),"Backup created in "+folder);
-            }),action("Open folder",() -> {
-                try { java.awt.Desktop.getDesktop().open(folder.toFile()); }
-                catch (Exception ex) { Dialogs.alert(Alert.AlertType.WARNING,"Cannot open the backup folder.").showAndWait(); }
-            }),action("Restore backup",() -> { if (allowLeave()) restore(); })),settingsFields,last,history);
+        PageLoader.mount(page,"backup",new BackupPage()).configure(backups,folder,settingsFields,
+            () -> { if (allowLeave()) run(() -> backups.create(folder),"Backup created in "+folder); },
+            () -> { if (allowLeave()) restore(); });
     }
 
     private void restore() {
@@ -698,7 +637,8 @@ public final class Workspace {
         var rows=projects.stream().filter(p -> matches(p+" "+p.client()+" "+p.status()))
             .filter(p -> projectStatus==null || projectStatus.equals(p.status()))
             .filter(p -> visibility==null || p.archived()==visibility.equals("Archived")).toList();
-        var table = table(rows);
+        var list=PageLoader.mount(page,"records",new RecordsPage());
+        var table=createTable(rows);
         var grouped=data.entries().stream().collect(java.util.stream.Collectors.groupingBy(Entry::project));
         var totals = new HashMap<Long,Summary>();
         for (var p : rows) totals.put(p.id(),ledger.calc().summarize(List.of(p),grouped.getOrDefault(p.id(),List.of()),period));
@@ -713,15 +653,14 @@ public final class Workspace {
         col(table,"Budget left",p -> totals.get(p.id()).remaining());
         col(table,"Status",Project::status);
         col(table,"Visibility",p -> p.archived()?"Archived":"Active");
-        var status=selector("All statuses",List.of("Planned","In Progress","On Hold","Completed","Cancelled"),
+        var status=selector("All statuses",Arrays.stream(ProjectStatus.values()).map(ProjectStatus::toString).toList(),
             projectStatus,v -> projectStatus=v);
         status.setId("projectStatus");
         var archive=selector("All projects",List.of("Active","Archived"),visibility,v -> visibility=v);
         archive.setId("projectVisibility");
-        var controls=new FlowPane(10,6,status,archive,export(table,
+        list.show(table,status,archive,export(table,
             rows.stream().map(Project::contract).reduce(BigDecimal.ZERO,BigDecimal::add)));
-        page.getChildren().add(0,controls);
-        page.getChildren().add(0,new HBox(10,action("Add project",() -> forms.project(null)),
+        list.actions(action("Add project",() -> forms.project(null)),
             onRow("Edit project",table,forms::project),onRow("Delete project",table,p -> {
                 if (data.entries().stream().anyMatch(e -> e.project()==p.id())) {
                     Dialogs.alert(Alert.AlertType.INFORMATION,"This project has financial records. Archive it instead.").showAndWait();
@@ -731,7 +670,7 @@ public final class Workspace {
                 detailTab=0;
                 filter.setValue(p);
                 render();
-            })));
+            }));
     }
 
     private void projectDetails(Project p,Period period) {
@@ -909,25 +848,27 @@ public final class Workspace {
         if (invoices) for (var e:data.entries())
             if (e.kind()==Kind.PAYMENT && !e.date().isAfter(end)) payments.merge(e.id(),e.amount(),BigDecimal::add);
         Function<Entry,BigDecimal> settledAmount=e -> payments.getOrDefault(e.id(),BigDecimal.ZERO);
-        Function<Entry,String> status=e -> settledAmount.apply(e).signum()==0?"Unpaid":
-            settledAmount.apply(e).compareTo(e.amount())==0?"Paid":"Partially Paid";
+        Function<Entry,String> status=e -> PaymentStatus.of(e.amount(),settledAmount.apply(e)).toString();
         var methods=new HashMap<Long,String>();
         data.methods().forEach(m -> methods.put(m.id(),m.name()));
         Function<Entry,String> method=e -> methods.getOrDefault(e.methodId(),"Archived method");
         String category=invoices?"categories":"income types";
-        var controls=new FlowPane(8,5,transactionFilter(category,source.stream().map(Entry::category).toList()));
-        if (invoices) controls.getChildren().addAll(
+        var controls=new ArrayList<javafx.scene.Node>();
+        controls.add(transactionFilter(category,source.stream().map(Entry::category).toList()));
+        if (invoices) Collections.addAll(controls,
             transactionFilter("suppliers",source.stream().map(Entry::party).filter(v -> !v.isBlank()).toList()),
-            transactionFilter("statuses",List.of("Paid","Partially Paid","Unpaid")));
-        else controls.getChildren().add(transactionFilter("methods",source.stream().map(method).toList()));
-        page.getChildren().add(controls);
+            transactionFilter("statuses",Arrays.stream(PaymentStatus.values()).map(PaymentStatus::toString).toList()));
+        else controls.add(transactionFilter("methods",source.stream().map(method).toList()));
+        boolean noSearch=search.getText().isBlank();
         var rows=source.stream().filter(e -> accepts(category,e.category()) && (invoices?
             accepts("suppliers",e.party()) && accepts("statuses",status.apply(e)):accepts("methods",method.apply(e))))
-            .filter(e -> matches(e.date()+" "+project(e.project())+" "+e.category()+" "+e.party()+" "+
+            .filter(e -> noSearch || matches(e.date()+" "+project(e.project())+" "+e.category()+" "+e.party()+" "+
                 Objects.toString(e.reference(),"")+" "+Objects.toString(e.description(),"")+" "+e.amount()+" "+e.notes()+" "+
                 (invoices?status.apply(e)+" "+Objects.toString(e.dueDate(),""):method.apply(e)))).toList();
-        var table = table(rows);
-        var actions = new HBox(10,onRow("Edit",table,e -> {
+        var list=PageLoader.mount(page,"records",new RecordsPage());
+        var table=createTable(rows);
+        list.show(table,controls.toArray(javafx.scene.Node[]::new));
+        list.actions(onRow("Edit",table,e -> {
             var p = data.projects().stream().filter(project -> project.id()==e.project()).findFirst().orElseThrow();
             forms.transaction(data,p,!invoices,e,invoices?paid(e,LocalDate.MAX):BigDecimal.ZERO);
         }),onRow("Delete",table,e -> {
@@ -935,8 +876,7 @@ public final class Workspace {
             if (confirmed("Delete this "+detail+"?\n"+project(e.project())+" · "+e.date()+" · "+amount(e.amount())))
                 run(() -> attachments.deleteRecord(e,data.attachments()));
         }));
-        actions.getChildren().add(onRow("Attachments",table,this::attachmentDialog));
-        page.getChildren().add(0,actions);
+        list.actions(onRow("Attachments",table,this::attachmentDialog));
         col(table,"Date",Entry::date);
         col(table,"Project",e -> project(e.project()));
         col(table,invoices?"Category":"Income type",Entry::category);
@@ -973,11 +913,11 @@ public final class Workspace {
             table.getColumns().add(badge);
             var settled = rows.stream().map(settledAmount).reduce(BigDecimal.ZERO,BigDecimal::add);
             label += "      Paid   "+amount(settled)+"      Outstanding   "+amount(total.subtract(settled));
-            actions.getChildren().addAll(onRow("Record payment",table,e ->
+            list.actions(onRow("Record payment",table,e ->
                 forms.payment(data,e,e.amount().subtract(paid(e,LocalDate.MAX)))),
                 onRow("Payment history",table,this::history));
         }
-        page.getChildren().add(new HBox(16,new Label(label),export(table,total)));
+        list.totals(label,export(table,total));
     }
 
     private String exportScope() {
@@ -1087,12 +1027,13 @@ public final class Workspace {
 
     private ComboBox<String> selector(String label,List<String> values,String selected,Consumer<String> update) {
         var distinct=new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
-        values.forEach(s -> distinct.add(com.projectmanager.service.FinancialCalculationService.clean(s)));
+        values.stream().distinct().forEach(s -> distinct.add(FinancialCalculationService.clean(s)));
         var box=new ComboBox<String>();
         box.getItems().add(label);
         box.getItems().addAll(distinct);
         box.setValue(selected==null?label:selected);
         box.setPrefWidth(210);
+        Suggestions.enable(box);
         box.setOnAction(e -> {
             update.accept(box.getSelectionModel().getSelectedIndex()==0?null:box.getValue());
             render();
@@ -1101,10 +1042,11 @@ public final class Workspace {
     }
 
     private void materials(Period period) {
+        boolean noSearch=search.getText().isBlank();
         var source=data.purchases().stream().filter(p -> selected(p.project()) && period.includes(p.date())).toList();
         var lines = source.stream().filter(p -> (supplierFilter==null || supplierFilter.equalsIgnoreCase(p.supplier()))
             && (materialFilter==null || materialFilter.equalsIgnoreCase(p.item().material()))
-            && matches(p.supplier()+" "+p.invoice()+" "+p.item().material()+" "+p.item().unit()+" "+project(p.project()))).toList();
+            && (noSearch || matches(p.supplier()+" "+p.invoice()+" "+p.item().material()+" "+p.item().unit()+" "+project(p.project())))).toList();
         page.getChildren().add(new HBox(14,
             selector("All suppliers",source.stream().map(Purchase::supplier).toList(),supplierFilter,s -> supplierFilter=s),
             selector("All materials",source.stream().map(p -> p.item().material()).toList(),materialFilter,s -> materialFilter=s),
@@ -1121,6 +1063,7 @@ public final class Workspace {
             col(t,"Unit",r -> r.getKey().unit());
             col(t,"Weighted rate",r -> r.getValue().average(ledger.calc().scale()));
             col(t,"Amount",r -> r.getValue().amount());
+            if (!t.getItems().isEmpty()) groupSuppliers(t,r -> r.getKey().supplier());
         } else {
             var t = table(lines);
             report = t;
@@ -1144,21 +1087,36 @@ public final class Workspace {
             col(t,"Unit",r -> r.item().unit());
             col(t,"Rate",r -> r.item().rate());
             col(t,"Amount",r -> ledger.calc().line(r.item()));
+            if (!t.getItems().isEmpty()) groupSuppliers(t,Purchase::supplier);
         }
-        if (!report.getItems().isEmpty()) groupSuppliers(report);
         page.getChildren().add(new HBox(16,new Label("Total purchases   "+amount(total)),export(report,total)));
     }
 
     // Collapsing a supplier changes the preview only. Exports include all filtered lines.
-    private <T> void groupSuppliers(TableView<T> source) {
+    private <T> void groupSuppliers(TableView<T> source,Function<T,String> supplier) {
         var groups=new TreeMap<String,List<T>>(String.CASE_INSENSITIVE_ORDER);
         for (T item:source.getItems()) {
-            String name=source.getColumns().getFirst().getCellData(item).toString();
+            String name=supplier.apply(item);
             groups.computeIfAbsent(name,k -> new ArrayList<>()).add(item);
         }
         page.getChildren().remove(source);
+        var suppliers=List.copyOf(groups.entrySet());
+        int size=10;
+        if (suppliers.size()<=size) {
+            page.getChildren().add(supplierPage(source,suppliers));
+            return;
+        }
+        var pages=new Pagination((suppliers.size()+size-1)/size);
+        pages.setMaxPageIndicatorCount(7);
+        pages.setPageFactory(index -> supplierPage(source,
+            suppliers.subList(index*size,Math.min((index+1)*size,suppliers.size()))));
+        VBox.setVgrow(pages,Priority.ALWAYS);
+        page.getChildren().add(pages);
+    }
+
+    private <T> ScrollPane supplierPage(TableView<T> source,List<Map.Entry<String,List<T>>> groups) {
         var sections=new VBox(8);
-        for (var group:groups.entrySet()) {
+        for (var group:groups) {
             var rows=group.getValue();
             var subtotal=rows.stream().map(row -> (BigDecimal)source.getColumns().getLast().getCellData(row))
                 .reduce(BigDecimal.ZERO,BigDecimal::add);
@@ -1179,72 +1137,17 @@ public final class Workspace {
         var scroll=new ScrollPane(sections);
         scroll.setFitToWidth(true);
         VBox.setVgrow(scroll,Priority.ALWAYS);
-        page.getChildren().add(scroll);
+        return scroll;
     }
 
     private int chartSelection;
-    private void metric(GridPane grid,int i,String name,String value,String color) {
-        var label = new Label(value);
-        label.getStyleClass().addAll("value",color);
-        var icon=org.kordamp.ikonli.feather.Feather.valueOf(List.of("BRIEFCASE","ACTIVITY","FILE_TEXT","ARROW_DOWN_LEFT",
-            "ARROW_UP_RIGHT","TRENDING_UP","USERS","CLOCK").get(i));
-        var caption=new Label(name,FontIcon.of(icon,14,Color.DODGERBLUE));
-        var hint=new Label(List.of("Including archived","In progress","Selected projects","Contract and other",
-            "Invoices issued","Income less payments","Due through end date","Due through end date").get(i));
-        hint.getStyleClass().add("metric-hint");
-        label.setTooltip(new Tooltip(name+"   "+value));
-        var box = new VBox(2,caption,label,hint);
-        box.setMinWidth(0);
-        box.getStyleClass().add("metric");
-        grid.add(box,i%4,i/4);
-    }
     private void dashboard(List<Project> projects,Period period,List<Entry> entries) {
         var totals = ledger.calc().summarize(projects,data.entries(),period);
-        var grid = new GridPane(12,12);
-        for (int i=0;i<4;i++) {
-            var col = new ColumnConstraints();
-            col.setPercentWidth(25);
-            grid.getColumnConstraints().add(col);
-        }
-        metric(grid,0,"Projects",""+projects.size(),"neutral");
-        metric(grid,1,"Active",""+projects.stream().filter(p -> !p.archived() && p.status().equals("In Progress")).count(),"neutral");
-        metric(grid,2,"Contract value",amount(projects.stream().map(Project::contract).reduce(BigDecimal.ZERO,BigDecimal::add)),"neutral");
-        metric(grid,3,"Income · period",amount(totals.income()),"positive");
-        metric(grid,4,"Expenses · period",amount(totals.expenses()),"negative");
-        metric(grid,5,"Cash flow · period",amount(totals.cashFlow()),totals.cashFlow().signum()<0?"negative":"positive");
-        metric(grid,6,"Client balance",amount(totals.clientBalance()),"pending");
-        metric(grid,7,"Unpaid expenses",amount(totals.outstanding()),"pending");
-        var toolbar = new FlowPane(10,5,action("Add project",() -> forms.project(null)),
-            action("Add expense",this::expense),action("Add income",this::income),
-            action("View reports",() -> navigate("Reports")),new Label("Budget remaining   "+amount(totals.remaining())));
-        page.getChildren().addAll(grid,toolbar);
-        if (totals.credit().signum()>0) toolbar.getChildren().add(new Label("Client credit   "+amount(totals.credit())));
-        if (!projects.isEmpty()) {
-            var chooser=new ComboBox<String>();
-            chooser.setId("dashboardChart");
-            chooser.getItems().addAll("Monthly · up to 12 months","Expense breakdown","Project comparison");
-            chooser.getSelectionModel().select(chartSelection);
-            var key=new Label("Income",new javafx.scene.shape.Circle(5,Color.web("#16a34a")));
-            var cost=new Label("Expenses",new javafx.scene.shape.Circle(5,Color.web("#dc2626")));
-            var legend=new HBox(14,key,cost);
-            legend.visibleProperty().bind(chooser.getSelectionModel().selectedIndexProperty().isNotEqualTo(1));
-            var charts=new DashboardCharts(projects,data.entries(),period,this::amount);
-            var holder=new StackPane(charts.build(chartSelection));
-            holder.setId("dashboardPlot");
-            holder.setMinHeight(122);
-            holder.setPrefHeight(175);
-            holder.setMaxHeight(285);
-            VBox.setVgrow(holder,Priority.ALWAYS);
-            chooser.setOnAction(e -> {
-                chartSelection=chooser.getSelectionModel().getSelectedIndex();
-                holder.getChildren().setAll(charts.build(chartSelection));
-            });
-            var row=new HBox(16,chooser,legend);
-            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            page.getChildren().addAll(row,holder);
-        }
-        page.getChildren().add(new Label(projects.isEmpty()?"Add a project to start recording transactions.":"Recent transactions · selected period"));
-        var t = table(entries.stream().limit(20).toList());
+        var dashboard=PageLoader.mount(page,"dashboard",new DashboardPage());
+        dashboard.actions(() -> forms.project(null),this::expense,this::income,() -> navigate("Reports"));
+        dashboard.charts(projects,data.entries(),period,this::amount,chartSelection,i -> chartSelection=i);
+        var t=createTable(entries);
+        dashboard.show(projects,totals,t,this::amount);
         t.setMinHeight(110);
         col(t,"Date",Entry::date);
         col(t,"Project",e -> project(e.project()));
@@ -1257,7 +1160,7 @@ public final class Workspace {
             case CONTRACT,OTHER -> "Received";
             case EXPENSE -> {
                 var payment=paid(e,period.to());
-                yield payment.signum()==0?"Unpaid":payment.compareTo(e.amount())<0?"Partially paid":"Paid";
+                yield PaymentStatus.of(e.amount(),payment).sentenceCase();
             }
         });
     }

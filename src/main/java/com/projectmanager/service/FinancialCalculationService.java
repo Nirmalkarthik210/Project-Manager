@@ -42,6 +42,41 @@ public record FinancialCalculationService(int scale) {
         return items.stream().map(this::line).reduce(ZERO, BigDecimal::add);
     }
 
+    public enum ProjectStatus {
+        PLANNED("Planned"), IN_PROGRESS("In Progress"), ON_HOLD("On Hold"),
+        COMPLETED("Completed"), CANCELLED("Cancelled");
+        private final String label;
+        ProjectStatus(String label) { this.label=label; }
+        @Override public String toString() { return label; }
+        public static ProjectStatus parse(String label) {
+            for (var value:values()) if (value.label.equals(label)) return value;
+            throw new IllegalArgumentException("Unknown project status: "+label);
+        }
+    }
+
+    public enum PaymentStatus {
+        PAID("Paid"), PARTIAL("Partially Paid"), UNPAID("Unpaid");
+        private final String label;
+        PaymentStatus(String label) { this.label=label; }
+        @Override public String toString() { return label; }
+        public String sentenceCase() { return this==PARTIAL?"Partially paid":label; }
+        public static PaymentStatus of(BigDecimal total,BigDecimal paid) {
+            if (paid.signum()<0 || paid.compareTo(total)>0) throw new IllegalArgumentException("Invalid payment balance");
+            return paid.compareTo(total)==0?PAID:paid.signum()==0?UNPAID:PARTIAL;
+        }
+    }
+
+    public long invoiceTotal(boolean material,String supplier,String number,List<Item> items,
+                             BigDecimal amount,BigDecimal paid,boolean editing) {
+        if (material && (supplier.isBlank() || number.isBlank()))
+            throw new IllegalArgumentException("Enter supplier and invoice number");
+        if (!material && !items.isEmpty()) throw new IllegalArgumentException("Select Materials");
+        long total=minor(material?invoice(items):amount);
+        if (total==0 || minor(paid)>total) throw new IllegalArgumentException("Check invoice amount and payment");
+        if (editing && paid.signum()!=0) throw new IllegalArgumentException("Use payment history to change payments");
+        return total;
+    }
+
     public enum Kind { CONTRACT, OTHER, EXPENSE, PAYMENT }
     public record Entry(long id, long project, LocalDate date, Kind kind, String category,
                         String party, String reference, String description, BigDecimal amount,
@@ -56,7 +91,12 @@ public record FinancialCalculationService(int scale) {
         }
     }
     public record Project(long id, String code, String name, String client, BigDecimal contract,
-                          BigDecimal budget, String status, boolean archived, ProjectDetails details) {
+                          BigDecimal budget, ProjectStatus state, boolean archived, ProjectDetails details) {
+        public Project(long id,String code,String name,String client,BigDecimal contract,BigDecimal budget,
+                       String status,boolean archived,ProjectDetails details) {
+            this(id,code,name,client,contract,budget,ProjectStatus.parse(status),archived,details);
+        }
+        public String status() { return state.toString(); }
         public Project(long id,String code,String name,String client,BigDecimal contract,BigDecimal budget,
                        String status,boolean archived) {
             this(id,code,name,client,contract,budget,status,archived,ProjectDetails.EMPTY);
@@ -143,11 +183,13 @@ public record FinancialCalculationService(int scale) {
 
     public Map<Group, Aggregate> group(List<Purchase> purchases) {
         var totals = new LinkedHashMap<Group, Aggregate>();
-        var names = new TreeMap<String,String>(String.CASE_INSENSITIVE_ORDER);
+        var suppliers = new TreeMap<String,String>(String.CASE_INSENSITIVE_ORDER);
+        var materials = new TreeMap<String,String>(String.CASE_INSENSITIVE_ORDER);
+        var units = new TreeMap<String,String>(String.CASE_INSENSITIVE_ORDER);
         for (var p : purchases) {
             var i = p.item;
-            var key = new Group(names.computeIfAbsent(clean(p.supplier), s -> s),
-                names.computeIfAbsent(i.material, s -> s), names.computeIfAbsent(i.unit, s -> s));
+            var key = new Group(suppliers.computeIfAbsent(clean(p.supplier), s -> s),
+                materials.computeIfAbsent(i.material, s -> s), units.computeIfAbsent(i.unit, s -> s));
             totals.merge(key, new Aggregate(i.quantity, line(i)), (a,b) ->
                 new Aggregate(a.quantity.add(b.quantity), a.amount.add(b.amount)));
         }

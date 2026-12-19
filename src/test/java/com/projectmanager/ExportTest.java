@@ -21,7 +21,7 @@ class ExportTest {
             rows,new BigDecimal("768.00"),2);
         var file=dir.resolve("wide.pdf");
         com.projectmanager.report.PdfExport.save(report,file);
-        var reader=new com.lowagie.text.pdf.PdfReader(file.toString());
+        var reader=new com.lowagie.text.pdf.PdfReader(java.nio.file.Files.readAllBytes(file));
         try {
             assertTrue(reader.getNumberOfPages()>1);
             var extractor=new com.lowagie.text.pdf.parser.PdfTextExtractor(reader);
@@ -61,7 +61,7 @@ class ExportTest {
         }
         var pdf=dir.resolve("branded.pdf");
         com.projectmanager.report.PdfExport.save(report,pdf);
-        var reader=new com.lowagie.text.pdf.PdfReader(pdf.toString());
+        var reader=new com.lowagie.text.pdf.PdfReader(java.nio.file.Files.readAllBytes(pdf));
         try {
             String text=new com.lowagie.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
             for (String expected:List.of("Example Builders","Tax ID 456","23/01/2026","House subtotal","USD 1,350.75","Grand total"))
@@ -74,7 +74,7 @@ class ExportTest {
         var report = new ExcelReport("Materials","All",List.of("Supplier","Amount"),
             List.of(List.of("ABC Traders",value)),value,2);
         com.projectmanager.report.PdfExport.save(report,file);
-        var reader = new com.lowagie.text.pdf.PdfReader(file.toString());
+        var reader = new com.lowagie.text.pdf.PdfReader(java.nio.file.Files.readAllBytes(file));
         try {
             var text = new com.lowagie.text.pdf.parser.PdfTextExtractor(reader).getTextFromPage(1);
             assertTrue(text.contains("55000.36"));

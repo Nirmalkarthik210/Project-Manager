@@ -9,6 +9,24 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.*;
 
 public final class WorkspaceChecks {
+    public static void suggestions() {
+        var box=new ComboBox<String>();
+        box.getItems().setAll("ABC Traders","North Quarry","Site Office");
+        box.getSelectionModel().selectFirst();
+        Suggestions.enable(box);
+        var stage=new javafx.stage.Stage();
+        stage.setScene(new javafx.scene.Scene(new javafx.scene.layout.VBox(box),320,100));
+        stage.show();
+        try {
+            box.requestFocus();
+            box.fireEvent(new KeyEvent(KeyEvent.KEY_TYPED,"QUar","",KeyCode.UNDEFINED,false,false,false,false));
+            assertEquals("ABC Traders",box.getValue());
+            box.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED,"","",KeyCode.ENTER,false,false,false,false));
+            assertEquals("North Quarry",box.getValue());
+            assertEquals("abc traders",Suggestions.normalized("  ABC    Traders "));
+        } finally { stage.close(); }
+    }
+
     public static void pagination() {
         var table=new TableView<Integer>();
         table.getItems().setAll(IntStream.range(0,205).boxed().toList());

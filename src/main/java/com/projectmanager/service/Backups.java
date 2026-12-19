@@ -1,6 +1,7 @@
 package com.projectmanager.service;
 
 import com.projectmanager.database.AppPaths;
+import com.projectmanager.repository.Ledger;
 import java.io.*;
 import java.nio.file.*;
 import java.sql.*;
@@ -11,6 +12,7 @@ import java.util.zip.*;
 import javax.sql.DataSource;
 
 public record Backups(AppPaths paths, DataSource source) {
+    private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(Backups.class);
     private static final String DB = AppPaths.DB;
     private static final String META = "backup.properties";
     private static final String VERSION = "SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1";
@@ -121,7 +123,14 @@ public record Backups(AppPaths paths, DataSource source) {
                 for (var file:files.filter(p -> Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)).toList())
                     add(zip,paths.root().relativize(file).toString().replace('\\','/'),file);
             }
-            return Files.move(partial,target);
+            // Only publish archives that pass the same checks as a restore.
+            try (var verified=inspect(partial)) { /* close removes the extracted copy */ }
+            Path saved=Files.move(partial,target);
+            LOG.info("Verified {} backup created",owner==null?"manual":"automatic");
+            return saved;
+        } catch (Exception failure) {
+            LOG.warn("Backup creation failed ({})",failure.getClass().getSimpleName());
+            throw failure;
         } finally {
             Files.deleteIfExists(partial);
             Files.deleteIfExists(snapshot);
@@ -165,6 +174,28 @@ public record Backups(AppPaths paths, DataSource source) {
         }
     }
 
+    /** Called under the workspace lock before SQLite opens. Each move can be retried after a crash. */
+    public static void recover(AppPaths paths) throws IOException {
+        Path marker=paths.root().resolve(AppPaths.RESTORE_MARKER);
+        if (Files.notExists(marker)) return;
+        String id=Files.readString(marker);
+        if (!id.matches("previous-[0-9]+")) throw new IOException("Invalid restore marker");
+        Path old=paths.root().resolve(id);
+        if (!Files.isDirectory(old,LinkOption.NOFOLLOW_LINKS)) throw new IOException("Missing recovery directory");
+        for (String name:List.of("attachments","database")) {
+            Path original=old.resolve(name), live=paths.root().resolve(name);
+            if (Files.notExists(original)) continue;
+            if (!Files.isDirectory(original,LinkOption.NOFOLLOW_LINKS)) throw new IOException("Invalid recovery directory");
+            if (!Files.notExists(live))
+                Files.move(live,old.resolve(name+"-incoming-"+UUID.randomUUID()),StandardCopyOption.ATOMIC_MOVE);
+            Files.move(original,live,StandardCopyOption.ATOMIC_MOVE);
+        }
+        if (!Files.isRegularFile(paths.database()) || !Files.isDirectory(paths.root().resolve("attachments")))
+            throw new IOException("Incomplete restore recovery");
+        Files.delete(marker);
+        LOG.warn("Rolled back interrupted workspace restore");
+    }
+
     public final class Staged implements AutoCloseable {
         private final Path directory;
         private final String description;
@@ -185,27 +216,50 @@ public record Backups(AppPaths paths, DataSource source) {
             if (!incomingDb.getFileName().equals(liveName))
                 Files.move(incomingDb,incomingDb.resolveSibling(liveName));
             Path old=Files.createTempDirectory(paths.root(),"previous-");
-            var swaps=new ArrayDeque<Path[]>();
+            Path marker=paths.root().resolve(AppPaths.RESTORE_MARKER);
+            Files.writeString(marker,old.getFileName().toString(),StandardOpenOption.CREATE_NEW,StandardOpenOption.SYNC);
             try {
                 for (String name:List.of("database","attachments")) {
                     Path live=paths.root().resolve(name);
                     Path previous=old.resolve(name);
                     Path incoming=directory.resolve(name);
                     Files.move(live,previous,StandardCopyOption.ATOMIC_MOVE);
-                    swaps.push(new Path[]{previous,live});
                     Files.move(incoming,live,StandardCopyOption.ATOMIC_MOVE);
-                    swaps.push(new Path[]{live,incoming});
                 }
                 try (var c=source.getConnection()) {
                     if (!"ok".equals(scalar(c,"PRAGMA integrity_check"))) throw new IOException("Restore failed");
                     scalar(c,"PRAGMA journal_mode=WAL");
                 }
+                Files.delete(marker);
             } catch (Exception failure) {
-                for (var move:swaps) Files.move(move[0],move[1],StandardCopyOption.ATOMIC_MOVE);
+                LOG.error("Workspace restore failed ({})",failure.getClass().getSimpleName());
+                try { recover(paths); }
+                catch (IOException rollback) { failure.addSuppressed(rollback); }
                 throw failure;
             }
-            discard(old);
+            try { discard(old); }
+            catch (IOException cleanup) {
+                org.slf4j.LoggerFactory.getLogger(Backups.class).warn("Previous workspace retained at {}",old,cleanup);
+            }
+            LOG.info("Workspace restore completed with safety backup");
             return safety;
+        }
+    }
+
+    private static void verifyLineAmounts(Connection c,int scale) throws SQLException {
+        var calc=new FinancialCalculationService(scale);
+        try (var statement=c.createStatement();
+             var rows=statement.executeQuery("SELECT id,material,quantity,unit,rate,amount FROM expense_items")) {
+            while (rows.next()) {
+                try {
+                    var item=new FinancialCalculationService.Item(rows.getString(2),
+                        new java.math.BigDecimal(rows.getString(3)),rows.getString(4),new java.math.BigDecimal(rows.getString(5)));
+                    if (calc.minor(calc.line(item))!=rows.getLong(6))
+                        throw new SQLException("Incorrect amount for material line "+rows.getLong(1));
+                } catch (IllegalArgumentException | ArithmeticException invalid) {
+                    throw new SQLException("Invalid material line "+rows.getLong(1),invalid);
+                }
+            }
         }
     }
 
@@ -229,6 +283,8 @@ public record Backups(AppPaths paths, DataSource source) {
                     throw new IOException("Incompatible database");
                 String tables="SELECT group_concat(sql,';') FROM (SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type,name)";
                 if (!scalar(live,tables).equals(scalar(c,tables))) throw new IOException("Schema mismatch");
+                Ledger.verifyInvoices(c,null);
+                verifyLineAmounts(c,Integer.parseInt(scalar(c,scale)));
                 String logo=scalar(c,"SELECT coalesce((SELECT value FROM settings WHERE key='logo'),'')");
                 if (!logo.isEmpty() && (!logo.matches("[a-f0-9-]{36}[.]png") ||
                         !Files.isRegularFile(staging.resolve("attachments/company").resolve(logo))))
