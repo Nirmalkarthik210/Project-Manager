@@ -14,6 +14,26 @@ import static com.projectmanager.FinanceTest.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LedgerTest {
+    @Test void rejectsBrokenPaymentHistory(@TempDir Path root) throws Exception {
+        Files.createDirectories(root.resolve("database"));
+        Files.createDirectories(root.resolve("attachments"));
+        var paths=new AppPaths(root);
+        var ledger=new Ledger(Database.start(paths),new FinancialCalculationService(2));
+        long project=ledger.project(new Project(0,"A","House","Client",n(1000),n(800),"In Progress",false));
+        ledger.expense(new Ledger.Invoice(project,LocalDate.of(2026,3,1),2,"Demo","1","",n(100),
+            List.of(),n(50),1));
+        var backups=new com.projectmanager.service.Backups(paths,ledger.source());
+        var folder=root.resolve("backups");
+        backups.create(folder);
+        try (var c=ledger.source().getConnection(); var stmt=c.createStatement()) {
+            for (String date:List.of("2026-02-28","2026-02-30")) {
+                assertEquals(1,stmt.executeUpdate("UPDATE expense_payments SET date='"+date+"'"));
+                assertThrows(SQLException.class,()->backups.create(folder));
+            }
+        }
+        assertEquals(1,backups.history(folder).size());
+    }
+
     @Test void customUnitAndIncorrectRate(@TempDir Path root) throws Exception {
         Files.createDirectories(root.resolve("database"));
         Files.createDirectories(root.resolve("attachments"));

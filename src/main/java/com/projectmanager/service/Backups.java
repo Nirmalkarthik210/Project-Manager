@@ -246,6 +246,28 @@ public record Backups(AppPaths paths, DataSource source) {
         }
     }
 
+    private static void verifyDatesAndPayments(Connection c) throws SQLException {
+        try (var statement=c.createStatement();
+             var dates=statement.executeQuery("""
+                 SELECT date FROM expenses UNION ALL SELECT date FROM expense_payments
+                 UNION ALL SELECT date FROM income
+                 UNION ALL SELECT start_date FROM projects WHERE start_date IS NOT NULL
+                 UNION ALL SELECT expected_date FROM projects WHERE expected_date IS NOT NULL
+                 UNION ALL SELECT completed_date FROM projects WHERE completed_date IS NOT NULL
+                 """)) {
+            while (dates.next()) java.time.LocalDate.parse(dates.getString(1));
+        } catch (java.time.DateTimeException invalid) {
+            throw new SQLException("Invalid ledger date",invalid);
+        }
+        try (var statement=c.createStatement();
+             var rows=statement.executeQuery("""
+                 SELECT e.id FROM expenses e JOIN expense_payments p ON p.expense_id=e.id
+                 GROUP BY e.id HAVING min(p.date)<e.date OR sum(p.amount)>e.amount LIMIT 1
+                 """)) {
+            if (rows.next()) throw new SQLException("Invalid payments for expense "+rows.getLong(1));
+        }
+    }
+
     private static void verifyLineAmounts(Connection c,int scale) throws SQLException {
         var calc=new FinancialCalculationService(scale);
         try (var statement=c.createStatement();
@@ -278,13 +300,21 @@ public record Backups(AppPaths paths, DataSource source) {
                 String schema=scalar(live,VERSION);
                 String scale="SELECT value FROM settings WHERE key='scale'";
                 if (!schema.equals(meta.getProperty("schema")) || !schema.equals(scalar(c,VERSION))
-                        || !scalar(live,scale).equals(scalar(c,scale)) || !"ok".equals(scalar(c,"PRAGMA integrity_check"))
+                        || !"ok".equals(scalar(c,"PRAGMA integrity_check"))
                         || !"0".equals(scalar(c,"SELECT COUNT(*) FROM pragma_foreign_key_check")))
                     throw new IOException("Incompatible database");
                 String tables="SELECT group_concat(sql,';') FROM (SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY type,name)";
                 if (!scalar(live,tables).equals(scalar(c,tables))) throw new IOException("Schema mismatch");
+                String precision=scalar(c,scale);
+                String notice="";
+                if (!scalar(live,scale).equals(precision)) {
+                    if (!"0".equals(scalar(live,"SELECT COUNT(*) FROM projects")))
+                        throw new IOException("Currency precision differs. Restore into an empty workspace.");
+                    notice="\nRestore will set currency decimal places to "+precision+".";
+                }
                 Ledger.verifyInvoices(c,null);
-                verifyLineAmounts(c,Integer.parseInt(scalar(c,scale)));
+                verifyDatesAndPayments(c);
+                verifyLineAmounts(c,Integer.parseInt(precision));
                 String logo=scalar(c,"SELECT coalesce((SELECT value FROM settings WHERE key='logo'),'')");
                 if (!logo.isEmpty() && (!logo.matches("[a-f0-9-]{36}[.]png") ||
                         !Files.isRegularFile(staging.resolve("attachments/company").resolve(logo))))
@@ -296,7 +326,7 @@ public record Backups(AppPaths paths, DataSource source) {
                             throw new IOException("Missing attachment");
                     }
                 }
-                return new Staged(staging,created+" · schema "+schema+" · "+scalar(c,"SELECT COUNT(*) FROM projects")+" projects");
+                return new Staged(staging,created+" · schema "+schema+" · "+scalar(c,"SELECT COUNT(*) FROM projects")+" projects"+notice);
             }
         } catch (Exception e) {
             discard(staging);

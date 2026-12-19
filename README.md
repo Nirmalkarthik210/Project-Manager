@@ -1,6 +1,6 @@
 # Project Manager
 
-Offline, single-user Windows construction ledger. Version 1.0.2 is a release candidate. Review [the requirements audit](REQUIREMENTS_AUDIT.md) before live use.
+Offline, single-user Windows construction ledger. Version 1.0.3 is an unsigned Windows x64 release. Review [the requirements audit](REQUIREMENTS_AUDIT.md) before live use.
 
 Project Manager uses Java 25, JavaFX, AtlantaFX, SQLite, Flyway, Apache POI, OpenPDF, Logback and Maven. See the [user guide](docs/USER_GUIDE.md), [database reference](docs/DATABASE.md), [development guide](docs/DEVELOPMENT.md) and [Windows packaging guide](docs/WINDOWS.md).
 
@@ -44,9 +44,9 @@ Amounts use two decimal places by default. Dates are inclusive. Income and expen
 
 ## Windows development build
 
-The unsigned 1.0.2 test installer is `dist\RC-1.0.2\setup\ProjectManager-1.0.2.exe`. Administrative extraction and upgrade metadata checks against 1.0.1 passed. Installation, upgrade and removal still need a clean Windows test. Use the portable version for local evaluation.
+[Download Project Manager 1.0.3 for Windows x64](https://github.com/Nirmalkarthik210/Project-Manager/releases/tag/v1.0.3). Choose `ProjectManager-1.0.3-Windows-x64.zip` for the installer and user guide. The installer is unsigned, so Windows may show an unknown publisher warning. Use the package preflight in docs/WINDOWS.md to compare against 1.0.2. Local MSI installation, upgrade, removal and reinstall passed. A clean VM check remains. Use the portable version for local evaluation.
 
-Launch `dist\RC-1.0.2\ProjectManager\ProjectManager.exe` locally. To transfer the application, extract `dist\RC-1.0.2\ProjectManager-1.0.2-portable.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses Temurin JDK 25 jlink and jpackage with a bundled Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
+For portable use, extract `dist\Unsigned-1.0.3\ProjectManager-1.0.3-portable.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses Temurin JDK 25 jlink and jpackage with a bundled Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
 
 Use Collapse to switch to icon navigation. Hover over an icon to read its label. Closing the main window saves sidebar state, size, position and maximization locally. Tables with over 100 rows have Previous and Next controls. Sorting, totals and exports cover all matching records.
 
@@ -58,7 +58,7 @@ On first launch with an empty workspace, enter your company, currency, decimal p
 
 Choose Backup & Restore to create a ZIP on a separate drive. To enable automatic backups, select a folder, check the startup option, choose Daily or Weekly and save. The app checks the schedule on launch. It keeps the latest 30 automatic copies by default and leaves manual copies alone. History lists files in the selected folder. Check the destination again after restoring to another computer.
 
-Restore accepts matching schema and currency precision only. It validates and stages files before asking for confirmation. A safety ZIP is saved in the local backups directory before replacement. Keep only application-managed files in database and attachments, as restore replaces both directories.
+Restore requires a matching schema. An empty workspace can adopt the backup's currency precision after confirmation. If projects exist, precision must match. Use a separate empty workspace for a different precision. Restore validates and stages files before asking for confirmation. A safety ZIP is saved in the local backups directory before replacement. Keep only application-managed files in database and attachments, as restore replaces both directories.
 
 For a production build with a full Windows JDK 25 set JAVA_HOME and run `build-windows.bat`. To also request the setup executable, install a compatible WiX toolset such as WiX 3.14 with candle and light on PATH and run `build-windows.bat installer`. Each build prints its own output path under target. These production packaging commands remain unverified.
 

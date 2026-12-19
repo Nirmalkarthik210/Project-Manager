@@ -91,6 +91,11 @@ foreach ($row in (Read-InstallerTable 'SELECT * FROM `File`')) {
     }
     if ($checked.ContainsKey($relative)) { throw "Duplicate $relative" }
     $checked[$relative]=$true
+    $info=[Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $root $relative))
+    if ($info.FileVersion) {
+        $expected=[version]::new($info.FileMajorPart,$info.FileMinorPart,$info.FileBuildPart,$info.FilePrivatePart)
+        if ((Get-InstallerValue $row 5) -ne $expected.ToString()) { throw "Missing or incorrect MSI version for $relative" }
+    }
     $hash=(Get-FileHash -LiteralPath (Join-Path $root $relative)).Hash
     if ($hash -ne (Get-FileHash -LiteralPath (Join-Path $work.FullName $id)).Hash) {throw "File mismatch $relative"}
 }

@@ -1,10 +1,24 @@
-# Project Manager 1.0.2 requirements comparison
+# Project Manager 1.0.3 requirements comparison
 
 Reviewed 19 December 2026 against [REQUIREMENTS.md](REQUIREMENTS.md). This release candidate passed local application and package checks. It has not been certified for live deployment.
 
 ## Release decision
 
-The main remaining release test is a real installation, upgrade, removal and reinstall in a clean Windows account. Only package verification and administrative extraction ran locally. The offline installer is unsigned. Optional signing was implemented but the computer has no qualifying signing key. The separate WiX build produced ICE61 and ICE69 warnings. Use the offline family for upgrade testing. Do not mix installer families.
+### Second Windows PC acceptance
+
+The user reported successful installation and startup of 1.0.3 on a second Windows PC. They confirmed the Test Villa financial checks and completed payment settlement, report review, Excel and PDF export, manual backup, restore and reopening without reporting a problem. The recovery exercise used a temporary ₹1,000 expense to check that restoring the earlier backup returned expenses to ₹1,00,000.
+
+These are user-reported results. No exported files, screenshots or restore logs from the second PC were independently inspected. Its prior installation history was unconfirmed. Upgrade, removal and reinstall were verified on the first PC only.
+
+### Local verification
+
+Version 1.0.3 passed 33 tests. The offline package passed upgrade metadata checks against 1.0.2, both shortcut checks and embedded payload verification. All 271 files matched the application image in the installer and portable ZIP. See dist/Unsigned-1.0.3/SHA256.txt. Windows Sandbox was unavailable and neither Personal store had a code-signing certificate. Clean-account lifecycle testing remains open. Signing was skipped by request.
+
+The 19 December recovery rebuild passed all 33 Maven tests with no skips, including JavaFX, financial workflows and the large ledger. For sections 14, 15 and 18, archive checks now reject invalid ledger dates, payments before the invoice and payment totals above the invoice. Regression tests cover invalid and early payment dates, restoring three-decimal data into an empty two-decimal workspace and refusing a precision mismatch with existing projects.
+
+Earlier packages were removed after verifying the retained 1.0.3 release. Earlier measurements below are historical.
+
+On 19 December 2026, the initial 1.0.3 upgrade left the launcher missing. The corrected offline MSI records native file versions and verifies them during packaging. On this Windows 11 Home PC with application data reset, the 1.0.2 install, 1.0.3 upgrade, removal and reinstall passed. Both shortcuts and all 271 installed files were checked. The demo database hash stayed unchanged. An isolated restore matched 5 projects, 27 entries and 10 material lines. The installed app then opened with zero business records. The interactive EXE also passed cancellation (1602) and fresh installation (0) in this account. All 271 files matched, both shortcuts existed and the database hash was unchanged. A same-version repair previously returned SecureRepair error 1603. The updated EXE detects this product before installation and displays an already-installed message, verified on this PC. It does not perform a repair. Clean VM testing remains open. This release is intentionally unsigned.
 
 The user requested digital output only. No physical print job was issued. The following comparison distinguishes implemented features from tests that still require a device, account or manual interaction.
 
@@ -34,8 +48,8 @@ The user requested digital output only. No physical print job was issued. The fo
 | 20. Validation | Searchable project and transaction selectors, editable suggestions, required fields, save and discard guards, shortcuts and pagination. | Validate full keyboard traversal and screen-reader behavior manually. |
 | 21. Reliability | Rolling logs with configurable retention, transaction rollback, error handling and backup and recovery events. | Check external failures and operational logs before deployment. |
 | 22. Testing | 31 tests passed, zero failures, errors or skips. JavaFX forms, SQLite restore, export readback and large dataset tests ran with disposable data. | Local verification only. No hosted Windows CI run. |
-| 23. Packaging | Temurin 25 jlink and jpackage, bundled runtime, portable ZIP, offline setup and separate WiX EXE. All 271 files matched. | Real installer lifecycle, WiX warnings and publisher signing remain open. |
-| 24. Documentation | README, database, development, user and Windows guides updated. | Revisit after lifecycle testing. |
+| 23. Packaging | Temurin 25 jlink and jpackage, bundled runtime, portable ZIP, offline setup and separate WiX EXE. All 271 files matched. | Clean VM verification and WiX warnings remain open. Signing was skipped by request. |
+| 24. Documentation | README, database, development, user and Windows guides updated. | Local MSI results recorded. |
 | 25. Plan | [PLAN.md](PLAN.md) records implemented phases and remaining verification. | Delivery is still open. |
 | 26. Final instructions | Development-only DemoData, empty production defaults, earlier data preserved, executable, checksums and instructions supplied. | No automatic replacement of existing business data. |
 

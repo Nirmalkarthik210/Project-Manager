@@ -25,7 +25,7 @@ function Set-PackageSignature([string]$Path) {
     }
 }
 $root=(Resolve-Path -LiteralPath $Image).Path
-$version='1.0.2'
+$version='1.0.3'
 $title='Project Manager'
 $upgrade='{8FCD7F98-14AC-4361-8893-0FFD606A26A9}'
 $icon=(Resolve-Path -LiteralPath "$PSScriptRoot\..\src\main\resources\icons\project.ico").Path
@@ -136,7 +136,12 @@ for ($n=0;$n -lt $files.Count;$n++) {
     $relative=$file.FullName.Substring($root.Length+1)
     Add-InstallerRow Component @($id,(New-InstallerGuid $relative),$directories[$file.DirectoryName],256,$null,$id)
     Add-InstallerRow FeatureComponents @('Main',$id)
-    Add-InstallerRow File @($id,$id,($id+'|'+$file.Name),[int]$file.Length,$null,$null,16384,($n+1))
+    # MSI compares key file versions before it removes the previous product.
+    $info=$file.VersionInfo
+    $fileVersion=if ($info.FileVersion) {
+        @($info.FileMajorPart,$info.FileMinorPart,$info.FileBuildPart,$info.FilePrivatePart) -join '.'
+    }
+    Add-InstallerRow File @($id,$id,($id+'|'+$file.Name),[int]$file.Length,$fileVersion,$null,16384,($n+1))
 }
 foreach ($where in 'DesktopFolder','ProgramMenuFolder') {
     $feature=if ($where -eq 'DesktopFolder') {'Desktop'} else {'Main'}
@@ -172,7 +177,8 @@ Set-PackageSignature "$base.msi"
 Write-Output "$base.msi"
 & "$PSScriptRoot\Test-OfflineInstaller.ps1" -Msi "$base.msi" -Image $root -PreviousMsi $PreviousMsi
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$icon" "/out:$base.exe" "/resource:$base.msi,ProjectManager.msi" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "$PSScriptRoot\Setup.cs"
+Set-Content -LiteralPath "$work\ProductCode.txt" -Value (New-InstallerGuid "product/$version") -Encoding Ascii -NoNewline
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ "/win32icon:$icon" "/out:$base.exe" "/resource:$base.msi,ProjectManager.msi" "/resource:$work\ProductCode.txt,ProductCode" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll "$PSScriptRoot\Setup.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Setup compilation failed.' }
 Set-PackageSignature "$base.exe"
 $digest=(Get-FileHash -LiteralPath "$base.msi").Hash

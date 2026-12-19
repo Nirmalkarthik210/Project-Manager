@@ -27,6 +27,26 @@ class SettingsTest {
         settings=new Settings(ledger.source());
     }
 
+    @Test void precisionFollowsBackupOnlyInEmptyWorkspace() throws Exception {
+        var backups=new Backups(paths,ledger.source());
+        var original=backups.create(root.resolve("external"));
+        settings.save(Map.of("scale","3"));
+        var precise=new Ledger(ledger.source(),new FinancialCalculationService(3));
+        precise.project(new Project(0,"P","House","Client",TEN,TEN,"Planned",false));
+        assertThrows(java.io.IOException.class,()->backups.inspect(original));
+        var archive=backups.create(root.resolve("external"));
+        var empty=new AppPaths(root.resolve("new"));
+        Files.createDirectories(empty.root().resolve("database"));
+        Files.createDirectories(empty.root().resolve("attachments"));
+        var source=Database.start(empty);
+        try (var staged=new Backups(empty,source).inspect(archive)) {
+            assertTrue(staged.description().contains("decimal places to 3"));
+            staged.restore();
+        }
+        assertEquals("3",new Settings(source).load().get("scale",""));
+        assertEquals(0,TEN.compareTo(new Ledger(source,precise.calc()).snapshot().projects().getFirst().contract()));
+    }
+
     @Test void automaticRetention() throws Exception {
         var service=new Backups(paths,ledger.source());
         var dir=root.resolve("backups");

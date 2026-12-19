@@ -3,18 +3,31 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Project Manager Setup")]
 [assembly: AssemblyProduct("Project Manager")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
 
 internal static class Setup
 {
-    const string Caption = "Project Manager 1.0.2";
+    const string Caption = "Project Manager 1.0.3";
     const string Package = "ProjectManager.msi";
+
+    [DllImport("msi.dll", CharSet = CharSet.Unicode)]
+    static extern int MsiQueryProductState(string product);
+
+    static bool AlreadyInstalled()
+    {
+        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ProductCode"))
+        using (var reader = new StreamReader(stream)) {
+            var code = Guid.Parse(reader.ReadToEnd()).ToString("B").ToUpperInvariant();
+            return MsiQueryProductState(code) == 5; // INSTALLSTATE_DEFAULT
+        }
+    }
 
     static bool Confirm(out bool desktop)
     {
@@ -59,6 +72,11 @@ internal static class Setup
                     }
                 }
                 Application.EnableVisualStyles();
+                if (AlreadyInstalled()) {
+                    MessageBox.Show("This version is already installed. Open Project Manager from the Start menu.",
+                        Caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return 0;
+                }
                 bool desktop;
                 if (!Confirm(out desktop)) return 1602;
                 Directory.CreateDirectory(work);
