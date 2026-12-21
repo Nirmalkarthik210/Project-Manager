@@ -1,8 +1,14 @@
 # Project Manager
 
-Offline, single-user Windows construction ledger. Version 1.0.3 is an unsigned Windows x64 release. Review [the requirements audit](REQUIREMENTS_AUDIT.md) before live use.
+Offline, single-user Windows construction ledger. Version 1.0.4 is an unsigned Windows x64 release. Review [the requirements audit](REQUIREMENTS_AUDIT.md) before live use.
 
 Project Manager uses Java 25, JavaFX, AtlantaFX, SQLite, Flyway, Apache POI, OpenPDF, Logback and Maven. See the [user guide](docs/USER_GUIDE.md), [database reference](docs/DATABASE.md), [development guide](docs/DEVELOPMENT.md) and [Windows packaging guide](docs/WINDOWS.md).
+
+## Sign in
+
+On the first launch after installation or upgrade, set a password of at least 15 characters for the single account `admin`. Complete setup yourself before sharing access. Close the application to sign out.
+
+The salted password hash lives in `config/admin.key` under the workspace directory. A missing file starts setup again. The login does not encrypt data or protect against someone who can edit workspace files. Restrict access to the Windows profile, backups and exports.
 
 ## Development
 
@@ -44,9 +50,9 @@ Amounts use two decimal places by default. Dates are inclusive. Income and expen
 
 ## Windows development build
 
-[Download Project Manager 1.0.3 for Windows x64](https://github.com/Nirmalkarthik210/Project-Manager/releases/tag/v1.0.3). Choose `ProjectManager-1.0.3-Windows-x64.zip` for the installer and user guide. The installer is unsigned, so Windows may show an unknown publisher warning. Use the package preflight in docs/WINDOWS.md to compare against 1.0.2. Local MSI installation, upgrade, removal and reinstall passed. A clean VM check remains. Use the portable version for local evaluation.
+See [GitHub releases](https://github.com/Nirmalkarthik210/Project-Manager/releases) for published builds. The 1.0.4 installer bundle is named `ProjectManager-1.0.4-Windows-x64.zip` and includes the user guide. Windows may show an unknown publisher warning for unsigned builds.
 
-For portable use, extract `dist\Unsigned-1.0.3\ProjectManager-1.0.3-portable.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses Temurin JDK 25 jlink and jpackage with a bundled Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
+For portable use, extract `dist\Unsigned-1.0.4\ProjectManager-1.0.4-portable.zip` and run ProjectManager.exe inside the extracted ProjectManager folder. Keep the app and runtime folders beside it. This local test build uses Temurin JDK 25 jlink and jpackage with a bundled Java 25 runtime. It stores data separately under the Windows user profile. Back up existing data before testing.
 
 Use Collapse to switch to icon navigation. Hover over an icon to read its label. Closing the main window saves sidebar state, size, position and maximization locally. Tables with over 100 rows have Previous and Next controls. Sorting, totals and exports cover all matching records.
 

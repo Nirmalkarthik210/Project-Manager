@@ -9,12 +9,12 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Project Manager Setup")]
 [assembly: AssemblyProduct("Project Manager")]
-[assembly: AssemblyVersion("1.0.3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.4.0")]
+[assembly: AssemblyFileVersion("1.0.4.0")]
 
 internal static class Setup
 {
-    const string Caption = "Project Manager 1.0.3";
+    const string Caption = "Project Manager 1.0.4";
     const string Package = "ProjectManager.msi";
 
     [DllImport("msi.dll", CharSet = CharSet.Unicode)]

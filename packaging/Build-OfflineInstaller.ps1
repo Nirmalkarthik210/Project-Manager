@@ -25,7 +25,7 @@ function Set-PackageSignature([string]$Path) {
     }
 }
 $root=(Resolve-Path -LiteralPath $Image).Path
-$version='1.0.3'
+$version='1.0.4'
 $title='Project Manager'
 $upgrade='{8FCD7F98-14AC-4361-8893-0FFD606A26A9}'
 $icon=(Resolve-Path -LiteralPath "$PSScriptRoot\..\src\main\resources\icons\project.ico").Path

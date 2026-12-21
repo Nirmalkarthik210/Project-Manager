@@ -19,6 +19,41 @@ import java.util.concurrent.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class WorkspaceTest {
+    private static void checkLogin(Path key, boolean setup, boolean cancel) {
+        var checks = new CompletableFuture<Void>();
+        Platform.runLater(() -> {
+            DialogPane pane = null;
+            try {
+                pane = javafx.stage.Window.getWindows().stream()
+                    .map(w -> w.getScene().getRoot()).filter(DialogPane.class::isInstance)
+                    .map(DialogPane.class::cast).findFirst().orElseThrow();
+                var fields = pane.lookupAll(".password-field").stream()
+                    .map(PasswordField.class::cast).toList();
+                assertEquals(setup ? 2 : 1, fields.size());
+                if (cancel) {
+                    ((Button)pane.lookupButton(ButtonType.CANCEL)).fire();
+                } else {
+                    var submit = (Button)pane.lookupButton(pane.getButtonTypes().getLast());
+                    fields.getFirst().setText("wrong test password");
+                    submit.fire();
+                    assertTrue(pane.getScene().getWindow().isShowing());
+                    assertTrue(fields.getFirst().getText().isEmpty());
+                    var window = pane.getScene().getWindow();
+                    fields.forEach(field -> field.setText("correct test password"));
+                    submit.fire();
+                    assertFalse(window.isShowing());
+                }
+                checks.complete(null);
+            } catch (Throwable e) {
+                checks.completeExceptionally(e);
+                if (pane != null) ((Button)pane.lookupButton(ButtonType.CANCEL)).fire();
+            }
+        });
+        boolean unlocked = com.projectmanager.controller.Login.unlock(key);
+        checks.join();
+        assertEquals(!cancel, unlocked);
+    }
+
     private static void checkExpenseDialog(Parent view) {
         var checked=new CompletableFuture<Void>();
         Platform.runLater(() -> {
@@ -75,6 +110,12 @@ class WorkspaceTest {
                 var stage = new Stage();
                 stage.setScene(scene);
                 stage.show();
+                var key = root.resolve("test-admin.key");
+                checkLogin(key,true,true);
+                assertTrue(Files.notExists(key));
+                checkLogin(key,true,false);
+                checkLogin(key,false,true);
+                checkLogin(key,false,false);
                 assertNotNull(view.lookup("#nav"));
                 assertEquals("Project Manager",((Label)view.lookup(".brand")).getText().replace('\n',' '));
                 assertTrue(stage.isShowing());

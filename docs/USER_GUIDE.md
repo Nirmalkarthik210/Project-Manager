@@ -1,5 +1,11 @@
 # Project Manager user guide
 
+## Sign in
+
+Back up existing records before upgrading. The first time you open version 1.0.4, create and confirm a password of at least 15 characters for the built-in **admin** account. Store it in a password manager. Close the application to sign out.
+
+The password protects access through the app. Keep your Windows account, data directory, exports and backup files private. The database is unencrypted, and removing the local credential file allows setup to run again.
+
 ## Set up a project
 
 Choose currency precision before creating the first project. Enter the company details and backup location. In Settings, review the financial year start, default project and income types that count toward the contract.

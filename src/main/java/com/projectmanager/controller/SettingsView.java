@@ -50,7 +50,7 @@ record SettingsView(AppPaths paths,State state,Settings store,Backups backups,Pa
     void populate(TabPane tabs) {
         tabs.getTabs().addAll(tab("Company",company()),tab("Preferences",preferences()),
             tab("Categories",categories()),tab("Backups",backupControls()),
-            tab("About",new VBox(12,new Label("Project Manager 1.0.3"),new Label("Java "+Runtime.version()),
+            tab("About",new VBox(12,new Label("Project Manager 1.0.4"),new Label("Java "+Runtime.version()),
                 new Label("Database    "+paths.database()),button("Open data folder",() ->
                     submit.accept(() -> java.awt.Desktop.getDesktop().open(paths.root().toFile()))))));
     }
